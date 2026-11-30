@@ -1,6 +1,6 @@
 # Dazum Digital · Stanley Transit Flip Top
 
-Estudo conceitual independente com a Stanley Transit Flip Top Mug de 473 ml. O Hero da Fase 01 introduz o produto. A Fase 02 acrescenta aproximação, separação ilustrativa da tampa, corte conceitual, ambientação quente e fria e reconstrução. As cenas acompanham a rolagem nos dois sentidos e conduzem à ficha técnica.
+Estudo conceitual independente com a Stanley Transit Flip Top Mug de 473 ml. O Hero introduz o produto. Os capítulos reúnem aproximação, separação da tampa, corte conceitual 3D, ambientação quente e fria e reconstrução. As cenas acompanham a rolagem nos dois sentidos e conduzem à ficha técnica.
 
 ## Rodar localmente
 
@@ -8,10 +8,10 @@ Use Node.js 20.9 ou superior e npm.
 
 ```bash
 npm ci
-npm run dev
+npm run dev -- --port 3001
 ```
 
-A aplicação abre na porta 3000 por padrão. Para validar o projeto, use `npm run build`, `npm run typecheck` e `npm run lint`. O App Router gera a página principal de forma estática, com a estrutura padrão do Next.js para hospedagem futura na Vercel. Tailwind CSS 4 e o alias `@/*` permitem inicializar shadcn/ui quando a interface precisar de seus componentes.
+A prévia abre em `http://localhost:3001`. Para validar o projeto, use `npm run build`, `npm run typecheck` e `npm run lint`. O App Router gera a página principal de forma estática. Tailwind CSS 4 e o alias `@/*` permitem inicializar shadcn/ui quando a interface precisar de seus componentes.
 
 ## Estrutura
 
@@ -19,11 +19,11 @@ A aplicação abre na porta 3000 por padrão. Para validar o projeto, use `npm r
 - `lib/product.ts` reúne os textos, as especificações do briefing e os metadados das fotografias.
 - `public/produto/` contém os três WebP fornecidos. A máscara CSS oculta o fundo branco sem modificar os arquivos.
 - `components/product-hero/` contém a composição, o hook de movimento e o player Canvas opcional.
-- `components/cinematic/` contém o segundo palco, o recorte fotográfico da tampa e do corpo, o corte em SVG e a timeline dos capítulos 02 a 06.
+- `components/cinematic/` contém o segundo palco, o recorte fotográfico da tampa e do corpo, o fallback SVG e a timeline dos capítulos 02 a 06. `webgl/` contém o modelo paramétrico, o renderer Three.js, o ambiente e o Cinematic Studio.
 - `components/motion/` contém as máscaras tipográficas, o observador das entradas convencionais e as microinterações de cursor.
 - `lib/transit-chapters.ts` contém a narrativa e os rótulos do corte.
 
-O [ponto de recuperação da Fase 01](recovery/dazum-fase-01-aprovada.zip) contém o código, as dependências declaradas e as imagens originais. Para usá-lo, extraia em uma pasta própria e siga os comandos acima. As [capturas de revisão](screenshots/fase-02/) incluem a abertura aprovada e as novas cenas.
+O histórico oficial começa no commit de segurança `fd3ac04413d974fe297fa73d2f651aa69be6af5b`. Backups ZIP e capturas de revisão ficam nas pastas locais `recovery/` e `screenshots/`. Os WebP em `public/produto/` permitem reproduzir o projeto após `npm ci`. A [retomada da Fase 03B](RETOMADA_FASE_03B.md) registra o diagnóstico, as medições e a validação.
 
 ## Referência de movimento
 
@@ -46,11 +46,17 @@ Quando a sequência estiver disponível, confira o recorte central em desktop e 
 
 ## Corte conceitual e futuros assets
 
-A tampa e o corpo são recortados da fotografia frontal aprovada. A separação e os indicadores são ilustrativos. O SVG identifica as duas paredes e o isolamento a vácuo com proporções conceituais. A luz quente, o vapor e as partículas frias acompanham a posição da rolagem.
+O 3D usa geometria paramétrica com logotipo extraído da fotografia frontal. A separação e os indicadores são ilustrativos. Quando o WebGL está indisponível, os recortes das fotos e o SVG representam a mesma narrativa. A luz quente, o vapor e as partículas frias acompanham a posição da rolagem.
 
 - Para a sequência interna, passe `insideSequence` ao `CinematicExperience`, usando a mesma configuração WebP acima. O player começa a solicitar os frames próximo ao capítulo interno. O SVG cobre os intervalos sem um frame disponível.
 - Para GLB ou GLTF, passe um renderizador pelo slot `insideAsset`. Seu componente pode escutar `transit:inside-progress` no ancestral `[data-inside-asset]`. O evento entrega `{ progress, active }`, com progresso de 0 a 1 e indicação de visibilidade. Adicione `data-inside-ready` ao elemento do renderizador após o primeiro desenho. O SVG permanece como fallback enquanto o renderizador carrega. Use a preferência de movimento reduzido e carregue o renderizador e o modelo quando o capítulo se aproximar.
 - Para um corte tecnicamente fiel, seriam necessários um modelo autorizado ou uma sequência com a tampa removida e uma referência validada do interior. As três fotografias atuais cobrem a parte externa.
+
+## Cinematic Studio
+
+Em `npm run dev`, role até os capítulos após o Hero e abra **Cinematic Studio**. Escolha um dos seis presets, ajuste câmera, luz, produto ou materiais e exporte os valores em JSON. **Restaurar** volta aos valores originais e devolve a direção à rolagem. O painel é montado exclusivamente em desenvolvimento.
+
+Na reconstrução, **Explorar em 3D** abre o visor opcional. Arraste a garrafa ou use o controle de giro, acione a tampa e consulte os pontos do produto. Grafite e areia são acabamentos conceituais. Fechar o visor ou sair do capítulo devolve a direção à rolagem.
 
 ## Referências do ZIP
 

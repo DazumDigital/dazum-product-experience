@@ -1,5 +1,7 @@
 # Retomada da Fase 03
 
+O próximo ponto de retomada é a [Fase 03B](RETOMADA_FASE_03B.md). O commit de segurança da Fase 03 é `fd3ac04413d974fe297fa73d2f651aa69be6af5b`. O snapshot equivalente está em `recovery/dazum-fase-03-pre-03b.zip` na pasta local.
+
 ## Estado salvo
 
 O desenvolvimento de funcionalidades parou quando a consulta oficial do Codex indicou 15% restantes da janela compartilhada de cinco horas. O trabalho ficou local. O [backup da Fase 02](recovery/dazum-fase-02-aprovada.zip) contém o código aprovado e as três fotos originais. Extraia o ZIP em uma pasta própria para restaurar a versão anterior.
