@@ -32,7 +32,20 @@ export function ProductAssembly() {
       </div>
       {!detailFailed && (
         <div className="cinematic-detail" data-view="tampa">
-          <Image src={detail.src} alt="" width={1200} height={1200} unoptimized onError={() => setDetailFailed(true)} />
+          <Image
+            src={detail.src}
+            alt=""
+            width={1200}
+            height={1200}
+            unoptimized
+            onLoad={(event) => {
+              const image = event.currentTarget;
+              void image.decode().then(() => {
+                if (image.parentElement) image.parentElement.dataset.detailReady = "";
+              }).catch(() => setDetailFailed(true));
+            }}
+            onError={() => setDetailFailed(true)}
+          />
         </div>
       )}
       {failed === 0 && <div className="cinematic-seam" aria-hidden="true"><i /><i /></div>}

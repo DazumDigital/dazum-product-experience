@@ -13,6 +13,20 @@ const directionVariables = {
 } as const;
 const directionKeys = Object.keys(directionVariables) as (keyof typeof directionVariables)[];
 
+function nextGsapFrame(callback: () => void) {
+  const scheduled = gsap.ticker.add(callback, true);
+  return () => gsap.ticker.remove(scheduled);
+}
+
+function schedulePreparation(callback: () => void) {
+  if (typeof window.requestIdleCallback === "function") {
+    const idle = window.requestIdleCallback(callback, { timeout: 780 });
+    return () => window.cancelIdleCallback(idle);
+  }
+  const timer = window.setTimeout(callback, 80);
+  return () => window.clearTimeout(timer);
+}
+
 function composeChapters(timeline: gsap.core.Timeline, panels: HTMLElement[]) {
   for (const [index, panel] of panels.entries()) {
     const start = chapterTimes[index];
@@ -50,11 +64,14 @@ export function activateCinematic(scene: HTMLElement, insideSequence?: FrameSequ
   let playerInitialized = false;
   let studio: ReturnType<typeof createTransitStudio>;
   let studioRequested = false;
+  let cancelPreparation: (() => void) | undefined;
+  const studioModule = studioCanvas ? import("./webgl/transit-studio").catch(() => undefined) : undefined;
   let disposed = false;
   const mobile = matchMedia("(max-width: 767px) and (orientation: portrait)");
   scene.dataset.filmActive = "";
 
   const context = gsap.context(() => {
+    const callbacks: { onToggle?: () => void } = {};
     const timeline = gsap.timeline({
       defaults: { ease: "none" },
       scrollTrigger: {
@@ -62,9 +79,10 @@ export function activateCinematic(scene: HTMLElement, insideSequence?: FrameSequ
         start: "top top",
         end: () => `+=${Math.round(scene.clientHeight * (mobile.matches ? 4.15 : 4.7))}`,
         pin: true,
-        scrub: mobile.matches ? 0.28 : 0.4,
+        scrub: mobile.matches ? 0.23 : 0.25,
         refreshPriority: -1,
         invalidateOnRefresh: true,
+        onToggle: () => callbacks.onToggle?.(),
       },
     });
 
@@ -73,20 +91,33 @@ export function activateCinematic(scene: HTMLElement, insideSequence?: FrameSequ
     composeChapters(timeline, panels);
 
     let lastChapter = -1;
+    const previous: Partial<Record<keyof typeof directionVariables, number>> = {};
     const update = () => {
       const progress = timeline.progress();
       const index = chapterTimes.findLastIndex((start) => progress >= start);
       const direction = sampleDirection(progress);
-      for (const key of directionKeys) scene.style.setProperty(directionVariables[key], direction[key].toFixed(4));
-      if (studioCanvas && !studioRequested && progress >= 0.06 && progress < 0.98) {
-        studioRequested = true;
-        void import("./webgl/transit-studio").then(({ createTransitStudio }) => {
-          if (disposed) return;
-          studio = createTransitStudio(studioCanvas);
-          update();
-        }).catch(() => undefined);
+      for (const key of directionKeys) {
+        const value = Math.round(direction[key] * 10000) / 10000;
+        if (previous[key] === value) continue;
+        previous[key] = value;
+        scene.style.setProperty(directionVariables[key], String(value));
       }
-      studio?.render(direction, progress);
+      const visible = timeline.scrollTrigger?.isActive === true;
+      if (studioCanvas && !studioRequested && visible && progress < 0.99) {
+        studioRequested = true;
+        cancelPreparation = schedulePreparation(() => {
+          void studioModule?.then((module) => {
+            if (disposed) return;
+            if (!timeline.scrollTrigger?.isActive) {
+              studioRequested = false;
+              return;
+            }
+            studio = module?.createTransitStudio(studioCanvas, nextGsapFrame);
+            update();
+          }).catch(() => undefined);
+        });
+      }
+      studio?.render(direction, progress, visible);
       if (index !== lastChapter) {
         lastChapter = index;
         scene.dataset.filmChapter = panels[index].dataset.filmPanel;
@@ -101,6 +132,7 @@ export function activateCinematic(scene: HTMLElement, insideSequence?: FrameSequ
       player?.seek(localProgress, active);
       asset?.dispatchEvent(new CustomEvent("transit:inside-progress", { detail: { progress: localProgress, active } }));
     };
+    callbacks.onToggle = update;
     timeline.eventCallback("onUpdate", update);
     update();
   }, scene);
@@ -111,6 +143,7 @@ export function activateCinematic(scene: HTMLElement, insideSequence?: FrameSequ
 
   return () => {
     disposed = true;
+    cancelPreparation?.();
     context.revert();
     player?.destroy();
     studio?.dispose();

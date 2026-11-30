@@ -122,9 +122,18 @@
   margin: 0;
 }
 
-.cinematic-scene[data-film-active] .cinematic-assembly { opacity: calc(1 - var(--interior)); }
-.cinematic-scene { --studio-blend: 0; }
-.cinematic-scene:has([data-studio-ready]) { --studio-blend: var(--model-mix, 0); }
+@property --studio-ready-blend {
+  syntax: "<number>";
+  inherits: true;
+  initial-value: 0;
+}
+
+.cinematic-scene:has([data-studio-ready]) {
+  --studio-ready-blend: 1;
+  transition: --studio-ready-blend 190ms ease-out;
+}
+
+.cinematic-scene { --studio-blend: calc(var(--studio-ready-blend) * var(--model-mix, 0)); }
 .cinematic-scene[data-film-active] .cinematic-assembly { opacity: calc((1 - var(--interior)) * (1 - var(--studio-blend))); }
 .cinematic-webgl { display: none; }
 .cinematic-scene[data-film-active] .cinematic-webgl {
@@ -143,7 +152,7 @@
   inset: 0;
   transform: translate(calc(var(--camera) * -3%), calc(var(--camera) * 12% + var(--closing) * 7%)) scale(calc(1 + var(--camera) * 0.29 - var(--closing) * 0.10));
 }
-.cinematic-product-motion:has(~ .cinematic-detail) { opacity: calc(1 - var(--macro)); }
+.cinematic-product-motion:has(~ [data-detail-ready]) { opacity: calc(1 - var(--macro)); }
 .cinematic-photo, .cinematic-detail { position: absolute; inset: 0; }
 .cinematic-photo img, .cinematic-detail img { display: block; width: 100%; height: auto; }
 .cinematic-body {
@@ -157,10 +166,11 @@
 }
 .cinematic-detail {
   display: none;
-  opacity: var(--macro);
+  opacity: 0;
   transform: translate(calc(9% + var(--camera) * 2%), calc(14% + var(--camera) * 5%)) rotate(calc(-8deg - var(--camera) * 4deg)) scale(calc(0.91 + var(--camera) * 0.34));
 }
 .cinematic-scene[data-film-active] .cinematic-detail { display: block; }
+.cinematic-scene[data-film-active] [data-detail-ready] { opacity: var(--macro); }
 .cinematic-image-missing {
   position: absolute;
   top: 50%;
