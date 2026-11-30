@@ -5,7 +5,10 @@ import { RevealText } from "@/components/motion/reveal-text";
 import { ProductHero } from "@/components/product-hero/product-hero";
 import { transit } from "@/lib/product";
 
-export default function Home() {
+export default async function Home() {
+  const StudioPanel = process.env.NODE_ENV === "development"
+    ? (await import("@/components/cinematic/webgl/studio-panel")).StudioPanel
+    : undefined;
   const specifications = [
     ["Capacidade", transit.capacity],
     ["Material", transit.material],
@@ -16,6 +19,7 @@ export default function Home() {
   return (
     <main>
       <PageMotion />
+      {StudioPanel && <StudioPanel />}
       <ProductHero product={transit} />
       <CinematicExperience />
       <section id="ficha-tecnica" aria-labelledby="spec-title" className="specifications px-gutter">

@@ -2,6 +2,8 @@ import { gsap } from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
 import { createFramePlayer, type FrameSequence } from "@/components/product-hero/frame-sequence";
 import { chapterTimes, sampleDirection } from "./cinematic-direction";
+import { finishOptions, readExploration, setExploration, studioFromExploration, subscribeExploration } from "./webgl/exploration-state";
+import { readStudioSettings, subscribeStudioSettings } from "./webgl/studio-settings";
 import type { createTransitStudio } from "./webgl/transit-studio";
 
 const INSIDE_START = chapterTimes[2];
@@ -66,6 +68,12 @@ export function activateCinematic(scene: HTMLElement, insideSequence?: FrameSequ
   let studioRequested = false;
   let cancelPreparation: (() => void) | undefined;
   const studioModule = studioCanvas ? import("./webgl/transit-studio").catch(() => undefined) : undefined;
+  let studioControls = process.env.NODE_ENV === "development" ? readStudioSettings() : null;
+  let settings = studioControls;
+  let unsubscribeSettings: (() => void) | undefined;
+  let unsubscribeExplorer: (() => void) | undefined;
+  let exploration = readExploration();
+  const explorerMotion = { flip: 0, color: finishOptions.olive.color };
   let disposed = false;
   const mobile = matchMedia("(max-width: 767px) and (orientation: portrait)");
   scene.dataset.filmActive = "";
@@ -94,15 +102,29 @@ export function activateCinematic(scene: HTMLElement, insideSequence?: FrameSequ
     const previous: Partial<Record<keyof typeof directionVariables, number>> = {};
     const update = () => {
       const progress = timeline.progress();
+      const visible = timeline.scrollTrigger?.isActive === true;
+      const canExplore = visible && progress >= chapterTimes[4];
+      scene.toggleAttribute("data-film-visible", visible);
+      if (exploration && !canExplore) {
+        setExploration(null);
+        return;
+      }
       const index = chapterTimes.findLastIndex((start) => progress >= start);
       const direction = sampleDirection(progress);
+      if (settings) {
+        direction.modelMix = 1;
+        if (settings.lift >= 0) direction.lift = settings.lift;
+        if (settings.cut >= 0) direction.interior = settings.cut;
+        if (settings.warm >= 0) direction.warm = settings.warm;
+        if (settings.cold >= 0) direction.cold = settings.cold;
+      }
+      if (exploration && !studioControls) direction.dive = direction.closing = 0;
       for (const key of directionKeys) {
         const value = Math.round(direction[key] * 10000) / 10000;
         if (previous[key] === value) continue;
         previous[key] = value;
         scene.style.setProperty(directionVariables[key], String(value));
       }
-      const visible = timeline.scrollTrigger?.isActive === true;
       if (studioCanvas && !studioRequested && visible && progress < 0.99) {
         studioRequested = true;
         cancelPreparation = schedulePreparation(() => {
@@ -113,6 +135,7 @@ export function activateCinematic(scene: HTMLElement, insideSequence?: FrameSequ
               return;
             }
             studio = module?.createTransitStudio(studioCanvas, nextGsapFrame);
+            if (settings) studio?.setSettings(settings, !!exploration);
             update();
           }).catch(() => undefined);
         });
@@ -133,6 +156,34 @@ export function activateCinematic(scene: HTMLElement, insideSequence?: FrameSequ
       asset?.dispatchEvent(new CustomEvent("transit:inside-progress", { detail: { progress: localProgress, active } }));
     };
     callbacks.onToggle = update;
+    const applySettings = () => {
+      settings = studioControls ?? (exploration ? { ...studioFromExploration(exploration), ...explorerMotion } : null);
+      studio?.setSettings(settings, !!exploration && !studioControls);
+      update();
+    };
+    if (studioCanvas) {
+      unsubscribeExplorer = subscribeExploration(() => {
+        const next = readExploration();
+        const previous = exploration;
+        exploration = next;
+        if (!next || !previous) {
+          gsap.killTweensOf(explorerMotion);
+          Object.assign(explorerMotion, next ? { flip: next.lidOpen ? 105 : 0, color: finishOptions[next.finish].color } : { flip: 0, color: finishOptions.olive.color });
+        } else if (next.lidOpen !== previous.lidOpen || next.finish !== previous.finish) {
+          gsap.to(explorerMotion, {
+            flip: next.lidOpen ? 105 : 0, color: finishOptions[next.finish].color,
+            duration: 0.35, ease: "power2.out", overwrite: true, onUpdate: applySettings,
+          });
+        }
+        applySettings();
+      });
+    }
+    if (process.env.NODE_ENV === "development") {
+      unsubscribeSettings = subscribeStudioSettings((value) => {
+        studioControls = value;
+        applySettings();
+      });
+    }
     timeline.eventCallback("onUpdate", update);
     update();
   }, scene);
@@ -143,6 +194,10 @@ export function activateCinematic(scene: HTMLElement, insideSequence?: FrameSequ
 
   return () => {
     disposed = true;
+    unsubscribeSettings?.();
+    unsubscribeExplorer?.();
+    gsap.killTweensOf(explorerMotion);
+    if (studioCanvas) setExploration(null);
     cancelPreparation?.();
     context.revert();
     player?.destroy();
@@ -150,6 +205,7 @@ export function activateCinematic(scene: HTMLElement, insideSequence?: FrameSequ
     for (const key of directionKeys) scene.style.removeProperty(directionVariables[key]);
     asset?.dispatchEvent(new CustomEvent("transit:inside-progress", { detail: { progress: 0, active: false } }));
     delete scene.dataset.filmActive;
+    delete scene.dataset.filmVisible;
     delete scene.dataset.filmChapter;
   };
 }

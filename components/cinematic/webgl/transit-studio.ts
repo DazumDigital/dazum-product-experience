@@ -2,8 +2,19 @@ import * as THREE from "three";
 import { transition, type FilmDirection } from "../cinematic-direction";
 import { createStudioEnvironment } from "./studio-environment";
 import { createTransitModel } from "./transit-model";
+import { referenceEnamel, type StudioSettings } from "./studio-settings";
+import { createContactShadow, createTransitAtmosphere } from "./transit-atmosphere";
 
 export type StudioSchedule = (callback: () => void) => () => void;
+
+function studioWhite(kelvin: number, color: THREE.Color) {
+  const t = kelvin / 100;
+  const channel = (value: number) => THREE.MathUtils.clamp(value / 255, 0, 1);
+  const red = t <= 66 ? 255 : 329.7 * (t - 60) ** -0.1332;
+  const green = t <= 66 ? 99.47 * Math.log(t) - 161.12 : 288.12 * (t - 60) ** -0.0755;
+  const blue = t >= 66 ? 255 : 138.52 * Math.log(t - 10) - 305.04;
+  return color.setRGB(channel(red), channel(green), channel(blue), THREE.SRGBColorSpace);
+}
 
 export function createTransitStudio(canvas: HTMLCanvasElement, schedule: StudioSchedule) {
   const context = canvas.getContext("webgl2", { alpha: true, antialias: true, powerPreference: "high-performance" });
@@ -13,7 +24,7 @@ export function createTransitStudio(canvas: HTMLCanvasElement, schedule: StudioS
   const renderer = new THREE.WebGLRenderer({ canvas, context });
   renderer.setClearColor(0, 0);
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1.07;
+  renderer.toneMappingExposure = 1.03;
   renderer.shadowMap.enabled = !software;
   renderer.shadowMap.type = THREE.PCFShadowMap;
   renderer.shadowMap.autoUpdate = false;
@@ -43,9 +54,14 @@ export function createTransitStudio(canvas: HTMLCanvasElement, schedule: StudioS
   floor.rotation.x = -Math.PI / 2;
   floor.position.y = -1.593;
   const model = createTransitModel();
-  scene.add(model.product, key, fill, rim, insideLight, hemisphere, floor);
+  const atmosphere = createTransitAtmosphere();
+  const contact = createContactShadow();
+  model.product.add(atmosphere.particles);
+  scene.add(model.product, key, fill, rim, insideLight, hemisphere, floor, contact.shadow);
 
   const neutral = new THREE.Color(0xe3eccd);
+  const keyColor = new THREE.Color(0xf0f2dc);
+  const whiteBalance = new THREE.Color();
   const amber = new THREE.Color(0xffad6f);
   const ice = new THREE.Color(0x9ce1f5);
   let frame: FilmDirection | undefined;
@@ -59,31 +75,94 @@ export function createTransitStudio(canvas: HTMLCanvasElement, schedule: StudioS
   let dirty = true;
   let shadowPose = -1;
   let cancelDraw: (() => void) | undefined;
+  let settings: StudioSettings | null = null;
+  let exploring = false;
+  let quality = 1;
+  let slowDraws = 0;
+  let quickDraws = 0;
+  let lastResizeAt = 0;
+  let lastDrawCost = 0;
+  const radians = THREE.MathUtils.degToRad;
+  const markers = [
+    { id: "lid", position: new THREE.Vector3(0.27, 1.63, 0.35) },
+    { id: "rim", position: new THREE.Vector3(0.47, 1.41, 0.06) },
+    { id: "body", position: new THREE.Vector3(-0.44, -0.17, 0.2) },
+  ].map((marker) => ({ ...marker, element: canvas.parentElement?.querySelector<HTMLElement>(`[data-product-marker="${marker.id}"]`) }));
+  const projected = new THREE.Vector3();
+
+  function fitBuffer() {
+    const ratio = Math.min(devicePixelRatio || 1, 1.25, (software ? 470 : 960) / Math.max(width, height));
+    renderer.setPixelRatio(ratio * quality);
+    renderer.setSize(width, height, false);
+    camera.aspect = width / height;
+  }
+
+  function adaptResolution(time: number) {
+    slowDraws = lastDrawCost > 22 ? slowDraws + 1 : 0;
+    quickDraws = lastDrawCost > 0 && lastDrawCost < 10 ? quickDraws + 1 : 0;
+    if (time - lastResizeAt < 1800) return;
+    const next = slowDraws >= 5 ? Math.max(0.65, quality - 0.12) : quickDraws >= 48 ? Math.min(1, quality + 0.08) : quality;
+    if (next === quality) return;
+    quality = next;
+    slowDraws = quickDraws = 0;
+    lastResizeAt = time;
+    fitBuffer();
+  }
 
   function draw() {
     cancelDraw = undefined;
     if (lost || disposed || !active || !width || !height || !frame) return;
     if (!dirty && Math.abs(drawnProgress - progress) < 0.00045) return;
     if (frame.modelMix < 0.001 && !dirty && drawnProgress >= 0) return;
-    const { dive, lift, interior, warm, cold, closing } = frame;
-    model.position(lift, interior, transition(progress, 0.19, 0.40) * (1 - closing));
+    const started = performance.now();
+    adaptResolution(started);
+    const { dive, lift, interior, warm, cold } = frame;
+    const closing = exploring ? 0 : frame.closing;
+    model.position(lift, interior, transition(progress, 0.19, 0.40) * (1 - closing), radians(settings?.flip ?? 0), settings?.spread);
+    model.product.position.set(settings?.x ?? 0, settings?.y ?? 0, settings?.z ?? 0);
+    if (settings) {
+      model.product.rotateX(radians(settings.rotateX));
+      model.product.rotateY(radians(settings.rotateY));
+      model.product.rotateZ(radians(settings.rotateZ));
+    }
     const opening = dive * (1 - transition(progress, 0.444, 0.54));
-    const angle = 0.12 + lift * 0.13 - dive * 0.15;
-    const distance = 7.2 - dive * 0.72 - opening * 1.12 + closing * 0.57;
-    camera.position.set(Math.sin(angle) * distance, 0.67 + lift * 0.38 + opening * 1.18 + dive * 0.17, Math.cos(angle) * distance);
-    camera.fov = 32 + dive * 6 - opening * 3;
+    const angle = 0.035 + lift * 0.21 - dive * 0.15 + radians(settings?.orbit ?? 0);
+    const distance = 7.2 - dive * 0.72 - opening * 1.12 + closing * 0.57 + (settings?.dolly ?? 0);
+    camera.position.set(
+      Math.sin(angle) * distance + (settings?.cameraX ?? 0),
+      0.33 + lift * 0.78 + opening * 1.18 + dive * 0.17 + (settings?.cameraY ?? 0),
+      Math.cos(angle) * distance + (settings?.cameraZ ?? 0),
+    );
+    camera.fov = 32 + dive * 6 - opening * 3 + (settings?.fov ?? 0);
+    camera.zoom = settings?.zoom ?? 1;
     camera.updateProjectionMatrix();
-    camera.lookAt(0, lift * 0.25 + opening * 0.57 - closing * 0.16, 0);
-    insideLight.intensity = interior * (1.05 + (warm + cold) * 2.4);
+    camera.lookAt(settings?.targetX ?? 0, lift * 0.25 + opening * 0.57 - closing * 0.16 + (settings?.targetY ?? 0), settings?.targetZ ?? 0);
+    if (settings) {
+      camera.rotateX(radians(settings.pitch));
+      camera.rotateY(radians(settings.yaw));
+      camera.rotateZ(radians(settings.roll));
+    }
+    insideLight.intensity = interior * (1.05 + warm * 2.35 + cold * 3.25);
     insideLight.color.copy(neutral).lerp(amber, warm).lerp(ice, cold);
-    rim.color.copy(neutral).lerp(amber, warm * 0.74).lerp(ice, cold * 0.78);
-    key.intensity = 2.4 - interior * 0.62;
+    rim.color.copy(neutral).lerp(amber, warm * 0.74).lerp(ice, cold * 0.88);
+    key.intensity = (2.4 - interior * 0.62) * (settings?.key ?? 1);
+    fill.intensity = 1.05 * (settings?.fill ?? 1);
+    rim.intensity = 2.7 * (settings?.rim ?? 1);
+    atmosphere.update(progress, warm * interior, cold * interior, renderer.getPixelRatio());
     const currentShadowPose = lift + interior * 2;
     if (renderer.shadowMap.enabled && (dirty || Math.abs(currentShadowPose - shadowPose) > 0.065)) {
       renderer.shadowMap.needsUpdate = true;
       shadowPose = currentShadowPose;
     }
     renderer.render(scene, camera);
+    lastDrawCost = performance.now() - started;
+    if (exploring) {
+      for (const { position, element } of markers) {
+        model.product.localToWorld(projected.copy(position)).project(camera);
+        element?.style.setProperty("--point-x", `${(projected.x * 0.5 + 0.5) * 100}%`);
+        element?.style.setProperty("--point-y", `${(0.5 - projected.y * 0.5) * 100}%`);
+      }
+    }
     drawnProgress = progress;
     dirty = false;
     canvas.dataset.studioReady = "";
@@ -97,9 +176,7 @@ export function createTransitStudio(canvas: HTMLCanvasElement, schedule: StudioS
     width = canvas.clientWidth;
     height = canvas.clientHeight;
     if (!width || !height || lost) return;
-    renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 1.25, (software ? 470 : 960) / Math.max(width, height)));
-    renderer.setSize(width, height, false);
-    camera.aspect = width / height;
+    fitBuffer();
     dirty = true;
     queueDraw();
   }
@@ -127,12 +204,27 @@ export function createTransitStudio(canvas: HTMLCanvasElement, schedule: StudioS
       active = visible;
       if (active) queueDraw();
     },
+    setSettings(value: StudioSettings | null, exploration = false) {
+      settings = value;
+      exploring = exploration;
+      model.setEnamel(value ?? referenceEnamel);
+      key.color.copy(value ? studioWhite(value.kelvin, whiteBalance) : keyColor);
+      hemisphere.intensity = 0.77 * (value?.ambient ?? 1);
+      scene.environmentIntensity = 0.92 * (value?.reflections ?? 1);
+      renderer.toneMappingExposure = value?.exposure ?? 1.03;
+      renderer.shadowMap.enabled = !software && (value?.shadows ?? true);
+      contact.shadow.visible = value?.shadows ?? true;
+      dirty = true;
+      queueDraw();
+    },
     dispose() {
       disposed = true;
       cancelDraw?.();
       observer.disconnect();
       canvas.removeEventListener("webglcontextlost", loseContext);
       model.dispose();
+      atmosphere.dispose();
+      contact.dispose();
       key.shadow.dispose();
       floor.geometry.dispose();
       floor.material.dispose();
