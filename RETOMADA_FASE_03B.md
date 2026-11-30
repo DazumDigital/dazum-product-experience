@@ -1,5 +1,17 @@
 # Retomada da Fase 03B
 
+## Encerramento de 30/11/2026
+
+A Fase 03B foi aprovada visualmente em 30/11/2026. A sincronização com o GitHub foi confirmada no commit `b8083c463fbeb7f03c0ddcea944c3c9e84eeed56`, que registra a versão aprovada na branch `feature/fase-03b-cinematic-experience`. O encerramento desta sessão ficou restrito à documentação.
+
+## Prioridades para 01/12/2026
+
+1. **Refinar a fluidez da rolagem.** Suavizar as transições entre fotografias, movimentos de câmera e cenas tridimensionais, com atenção à continuidade do movimento e do enquadramento. Usar as capturas e medições da Fase 03B como base de comparação.
+2. **Criar uma seção independente de exploração 360°.** Posicioná-la imediatamente após as animações cinematográficas em 3D e antes da ficha técnica. A seção deve oferecer giro livre por mouse e touchscreen, aproximação e afastamento da câmera, interação com a tampa Flip Top, hotspots e seleção de acabamentos. Reaproveitar o modelo, o renderizador e as interações 3D existentes. Dar à seção controle de câmera independente da timeline de rolagem e manter a continuidade visual da página.
+3. **Manter as referências de qualidade.** Ferrari Hero Scrub, Tabasco, The Watch, Apple, The Magic Bottle e Animorio orientam a avaliação de fluidez, continuidade e apresentação do produto.
+
+Retome na branch atual e consulte o limite da janela de cinco horas antes de implementar. Ao atingir **15% restantes**, encerre novas implementações e use a reserva para salvar o progresso, executar verificações essenciais, atualizar a retomada e sincronizar a branch.
+
 ## Recuperação e Git
 
 O repositório oficial é `https://github.com/DazumDigital/dazum-product-experience.git`. A inspeção inicial não encontrou referências remotas nem um repositório Git local. O commit de segurança da Fase 03 é `fd3ac04413d974fe297fa73d2f651aa69be6af5b`. O trabalho segue em `feature/fase-03b-cinematic-experience`, criada a partir desse commit. O backup ZIP local está em `recovery/dazum-fase-03-pre-03b.zip` e fica fora do Git. As capturas e os relatórios brutos da rodada ficam em `screenshots/fase-03b/`, também localmente.
@@ -71,4 +83,4 @@ npm run dev -- --port 3001
 
 Abra `http://localhost:3001`. Para ajustar o 3D, use **Cinematic Studio**, role até a segunda sequência e escolha um preset ou ative os controles. Os valores exportados registram a configuração da câmera, das luzes, do produto e dos materiais.
 
-Na retomada, verifique o limite de cinco horas, confira sua branch e os resultados de validação da entrega. Use uma GPU física para registrar FPS, memória gráfica e responsividade. Reúna CAD ou GLB autorizado, vistas do mecanismo e uma referência técnica do corte para substituir a geometria interna ilustrativa. Profundidade de campo, bloom de pós-processamento e ambient occlusion em tempo real devem ser avaliados a partir dessas medições.
+Como pendências técnicas de apoio, use uma GPU física para registrar FPS, memória gráfica e responsividade. Reúna CAD ou GLB autorizado, vistas do mecanismo e uma referência técnica do corte para substituir a geometria interna ilustrativa. Use as medições para avaliar profundidade de campo, bloom de pós-processamento e ambient occlusion em tempo real.
