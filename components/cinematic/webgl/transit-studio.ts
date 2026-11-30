@@ -1,0 +1,116 @@
+import * as THREE from "three";
+import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
+import { transition, type FilmDirection } from "../cinematic-direction";
+import { createTransitModel } from "./transit-model";
+
+export function createTransitStudio(canvas: HTMLCanvasElement) {
+  const context = canvas.getContext("webgl2", { alpha: true, antialias: true, powerPreference: "low-power" });
+  if (!context) return;
+  const renderer = new THREE.WebGLRenderer({ canvas, context, alpha: true, antialias: true });
+  renderer.setClearColor(0, 0);
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = 1.07;
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = THREE.PCFShadowMap;
+
+  const scene = new THREE.Scene();
+  const camera = new THREE.PerspectiveCamera(32, 1, 0.08, 45);
+  const room = new RoomEnvironment();
+  const pmrem = new THREE.PMREMGenerator(renderer);
+  const environment = pmrem.fromScene(room, 0.06, 0.1, 30, { size: 128 });
+  scene.environment = environment.texture;
+  scene.environmentIntensity = 0.92;
+  room.dispose();
+  pmrem.dispose();
+
+  const key = new THREE.DirectionalLight(0xf0f2dc, 2.4);
+  key.position.set(3.8, 5.2, 4.4);
+  key.castShadow = true;
+  key.shadow.mapSize.set(512, 512);
+  key.shadow.camera.left = key.shadow.camera.bottom = -3;
+  key.shadow.camera.right = key.shadow.camera.top = 3;
+  key.shadow.bias = -0.0006;
+  const fill = new THREE.DirectionalLight(0xc0d0bd, 1.05);
+  fill.position.set(-4, 1.4, 2.5);
+  const rim = new THREE.DirectionalLight(0xe3eccd, 2.7);
+  rim.position.set(0.5, 3.7, -4);
+  const insideLight = new THREE.PointLight(0xc6d8bb, 0, 4, 2);
+  insideLight.position.set(0, 0.91, 0.44);
+  const hemisphere = new THREE.HemisphereLight(0xe2ebd3, 0x374035, 0.77);
+  const floor = new THREE.Mesh(new THREE.PlaneGeometry(7, 7), new THREE.ShadowMaterial({ opacity: 0.23 }));
+  floor.receiveShadow = true;
+  floor.rotation.x = -Math.PI / 2;
+  floor.position.y = -1.593;
+  const model = createTransitModel();
+  scene.add(model.product, key, fill, rim, insideLight, hemisphere, floor);
+
+  const neutral = new THREE.Color(0xe3eccd);
+  const amber = new THREE.Color(0xffad6f);
+  const ice = new THREE.Color(0x9ce1f5);
+  let frame: FilmDirection | undefined;
+  let progress = 0;
+  let width = 0;
+  let height = 0;
+  let lost = false;
+  let disposed = false;
+
+  function draw() {
+    if (lost || disposed || !frame || frame.modelMix < 0.001) return;
+    const { dive, lift, interior, warm, cold, closing } = frame;
+    model.position(lift, interior, transition(progress, 0.19, 0.40) * (1 - closing));
+    const opening = dive * (1 - transition(progress, 0.444, 0.54));
+    const angle = 0.12 + lift * 0.13 - dive * 0.15;
+    const distance = 7.2 - dive * 0.72 - opening * 1.12 + closing * 0.57;
+    camera.position.set(Math.sin(angle) * distance, 0.67 + lift * 0.38 + opening * 1.18 + dive * 0.17, Math.cos(angle) * distance);
+    camera.fov = 32 + dive * 6 - opening * 3;
+    camera.updateProjectionMatrix();
+    camera.lookAt(0, lift * 0.25 + opening * 0.57 - closing * 0.16, 0);
+    insideLight.intensity = interior * (1.05 + (warm + cold) * 2.4);
+    insideLight.color.copy(neutral).lerp(amber, warm).lerp(ice, cold);
+    rim.color.copy(neutral).lerp(amber, warm * 0.74).lerp(ice, cold * 0.78);
+    key.intensity = 2.4 - interior * 0.62;
+    renderer.render(scene, camera);
+    canvas.dataset.studioReady = "";
+  }
+
+  function resize() {
+    width = canvas.clientWidth;
+    height = canvas.clientHeight;
+    if (!width || !height || lost) return;
+    renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5, 1050 / Math.max(width, height)));
+    renderer.setSize(width, height, false);
+    camera.aspect = width / height;
+    draw();
+  }
+
+  function loseContext() {
+    lost = true;
+    delete canvas.dataset.studioReady;
+  }
+
+  const observer = new ResizeObserver(resize);
+  observer.observe(canvas);
+  canvas.addEventListener("webglcontextlost", loseContext);
+  void model.logoLoaded.then(() => draw());
+  resize();
+
+  return {
+    render(direction: FilmDirection, position: number) {
+      frame = direction;
+      progress = position;
+      if (width && height) draw();
+    },
+    dispose() {
+      disposed = true;
+      observer.disconnect();
+      canvas.removeEventListener("webglcontextlost", loseContext);
+      model.dispose();
+      key.shadow.dispose();
+      floor.geometry.dispose();
+      floor.material.dispose();
+      environment.dispose();
+      renderer.dispose();
+      delete canvas.dataset.studioReady;
+    },
+  };
+}
