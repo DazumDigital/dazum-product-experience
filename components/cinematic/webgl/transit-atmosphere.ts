@@ -21,34 +21,46 @@ export function createTransitAtmosphere() {
     vertexShader: `
       uniform float playhead, warmth, frost, rasterScale;
       attribute vec2 particle;
-      varying float strength, type;
+      varying float strength, type, seed;
       void main() {
         type = particle.x;
+        seed = particle.y;
         vec3 offset = position;
-        float phase = fract(particle.y + playhead * (type < 0.5 ? 1.15 : 0.48));
+        float phase = fract(seed + playhead * (type < 0.5 ? 1.15 : 0.48));
         if (type < 0.5) {
-          offset.x += sin(phase * 5.0 + particle.y * 7.0) * 0.11;
-          offset.y = 0.52 + phase * 1.12;
-          strength = warmth * sin(phase * 3.14159) * 0.108;
+          offset.x += sin(phase * 5.4 + seed * 8.0) * (0.045 + phase * 0.16);
+          offset.y = 0.52 + phase * 1.22;
+          offset.z *= 1.0 + phase * 0.65;
+          strength = warmth * sin(phase * 3.14159) * 0.13;
         } else if (type < 1.5) {
-          offset.y -= phase * 0.28;
-          strength = frost * (0.24 + particle.y * 0.26);
+          offset.x += (seed - 0.5) * phase * 0.18;
+          offset.y -= phase * (0.16 + seed * 0.26);
+          strength = frost * (0.29 + seed * 0.33);
         } else {
-          strength = frost * (0.14 + particle.y * 0.31);
+          strength = frost * (0.14 + seed * 0.31);
         }
         vec4 eye = modelViewMatrix * vec4(offset, 1.0);
         gl_Position = projectionMatrix * eye;
-        float size = type < 0.5 ? 36.0 + phase * 25.0 : type < 1.5 ? 4.0 + particle.y * 6.0 : 2.6;
+        float size = type < 0.5 ? 36.0 + phase * 25.0 : type < 1.5 ? 4.0 + seed * 6.0 : 3.1;
         gl_PointSize = max(1.0, size * rasterScale * (5.5 / max(1.0, -eye.z)));
       }`,
     fragmentShader: `
-      varying float strength, type;
+      varying float strength, type, seed;
       void main() {
         vec2 p = gl_PointCoord - 0.5;
-        float radius = length(p) * 2.0;
-        float edge = type < 0.5 ? exp(-4.6 * radius * radius) : 1.0 - smoothstep(0.28, 1.0, radius);
-        if (radius > 1.0) discard;
-        vec3 tint = type < 0.5 ? vec3(0.91, 0.74, 0.55) : vec3(0.69, 0.88, 0.94);
+        vec3 tint = vec3(0.72, 0.89, 0.95);
+        float edge;
+        if (type < 0.5) {
+          vec2 plume = vec2(p.x * 1.24 + p.y * (seed - 0.5) * 0.48, p.y);
+          edge = exp(-17.0 * dot(plume, plume)) * (1.0 - smoothstep(0.34, 0.5, length(p)));
+          tint = vec3(0.92, 0.79, 0.64);
+        } else if (type < 1.5) {
+          vec2 flake = vec2(p.x + (seed - 0.5) * p.y, p.y - p.x * 0.27);
+          edge = 1.0 - smoothstep(0.21, 0.43, abs(flake.x) + abs(flake.y) * 0.91);
+        } else {
+          float glint = 1.0 - smoothstep(0.08, 0.41, length(p - vec2(-0.12, 0.14)));
+          edge = (1.0 - smoothstep(0.24, 0.49, length(p))) * (0.38 + glint * 0.62);
+        }
         gl_FragColor = vec4(tint, strength * edge);
       }`,
   });
