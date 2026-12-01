@@ -67,8 +67,14 @@ export function createInspection(canvas: HTMLCanvasElement, callbacks: {
     }
   }
 
+  function stopYaw() {
+    gsap.killTweensOf(view, "yaw");
+    goal.yaw = view.yaw;
+    return view.yaw;
+  }
+
   return {
-    getYaw() { return view.yaw; },
+    stopYaw,
     update,
     reset() {
       const turn = wrapAngle(-view.yaw + 180) - 180;
@@ -87,10 +93,7 @@ export function createInspection(canvas: HTMLCanvasElement, callbacks: {
       syncSpin();
     },
     setAutomatic(value: boolean) {
-      if (value && !automatic) {
-        gsap.killTweensOf(view, "yaw");
-        goal.yaw = view.yaw;
-      }
+      if (value && !automatic) stopYaw();
       automatic = value;
       syncSpin();
     },

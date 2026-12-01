@@ -67,16 +67,16 @@
 }
 .explorer-poster[data-view="frente"]:not([data-status="failed"]) { opacity: 1; }
 .explorer-poster img { width: 100%; height: 100%; object-fit: contain; }
-.explorer-canvas, .explorer-drag, .explorer-markers { position: absolute; inset: 0; width: 100%; height: 100%; }
+.explorer-canvas, .explorer-markers { position: absolute; inset: 0; width: 100%; height: 100%; }
 .explorer-canvas { opacity: 0; pointer-events: none; transition: opacity 220ms ease; }
 .explorer-poster { transition: opacity 220ms ease; }
 [data-viewer-status="ready"] .explorer-canvas { opacity: 1; }
 [data-viewer-status="ready"] .explorer-poster[data-view="frente"],
 [data-viewer-status="ready"] .explorer-poster { opacity: 0; }
-.explorer-drag { visibility: hidden; cursor: grab; touch-action: pan-y pinch-zoom; user-select: none; }
-.explorer-drag:active { cursor: grabbing; }
+[data-viewer-status="ready"] .explorer-stage { cursor: grab; touch-action: pan-y pinch-zoom; user-select: none; }
+.explorer-stage[data-dragging] { cursor: grabbing; }
 .explorer-markers { visibility: hidden; pointer-events: none; }
-[data-viewer-status="ready"] :is(.explorer-drag, .explorer-markers) { visibility: visible; }
+[data-viewer-status="ready"] .explorer-markers { visibility: visible; }
 .explorer-markers button {
   position: absolute;
   top: 0;
@@ -127,7 +127,7 @@
   grid-template-columns: minmax(6rem, max-content) minmax(0, 1fr);
   column-gap: 1.2rem;
 }
-.explorer-controls label, .explorer-finishes legend {
+.explorer-controls label {
   color: var(--viewer-ink);
   font: 600 0.85rem var(--font-display);
 }
@@ -161,25 +161,20 @@
 .explorer-auto { display: inline-flex; align-items: center; gap: 0.42rem; }
 .explorer-auto span { width: 0.38rem; height: 0.38rem; border: 1px solid currentColor; border-radius: 50%; }
 .explorer-auto[aria-pressed="true"] span { background: var(--viewer-accent); color: var(--viewer-accent); }
-.explorer-swatches { display: flex; align-items: center; flex-wrap: wrap; gap: 0.35rem; margin-block: 0.2rem 0.8rem; }
-.explorer-swatches button {
-  display: grid;
-  place-items: center;
-  width: 2.75rem;
-  height: 2.75rem;
-  border: 1px solid transparent;
-  border-radius: 50%;
-  cursor: pointer;
-  transition: border-color 170ms ease;
+.explorer-finish {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  margin-bottom: 1rem;
+  color: var(--viewer-muted);
+  font-size: 0.82rem;
 }
-.explorer-swatches button span {
-  width: 1.65rem;
-  height: 1.65rem;
+.explorer-finish span {
+  width: 1.1rem;
+  height: 1.1rem;
   border: 1px solid #e6ede054;
   border-radius: 50%;
 }
-.explorer-swatches button[aria-pressed="true"] { border-color: var(--viewer-accent); }
-.explorer-swatches p { margin-inline-start: 0.35rem; color: var(--viewer-muted); font-size: 0.8rem; }
 .explorer-details { border-top: 1px solid var(--viewer-line); padding-top: 0.9rem; }
 .explorer-details button { background: transparent; }
 .explorer-detail-text { min-height: 4.8em; margin-top: 0.7rem; color: var(--viewer-muted); font-size: 0.85rem; line-height: 1.52; }
@@ -187,7 +182,6 @@
 
 @media (hover: hover) and (pointer: fine) {
   .explorer-actions button:not(:disabled):hover { border-color: #a3b495; background: #2e3c2a; }
-  .explorer-swatches button:not(:disabled):hover { border-color: #a3b495; }
   .explorer-markers button:hover span { scale: 1.1; }
 }
 

@@ -7,7 +7,7 @@ export const finishOptions = {
 } as const;
 
 export const productHotspots = [
-  { id: "lid", short: "Tampa", label: "Tampa Flip Top", text: "A tampa pode ser movida pela articulação nesta vista conceitual." },
+  { id: "lid", short: "Tampa", label: "Tampa Flip Top", text: "A articulação permite levantar a aba para beber." },
   { id: "rim", short: "Anel", label: "Anel metálico", text: "O anel marca a união entre a tampa e o corpo." },
   { id: "body", short: "Corpo", label: "Corpo em aço inoxidável", text: "A estrutura de 473 ml usa isolamento a vácuo entre as paredes." },
 ] as const;
