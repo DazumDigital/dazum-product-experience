@@ -10,7 +10,7 @@ const INSIDE_START = chapterTimes[2];
 const INSIDE_END = chapterTimes[3];
 
 const directionVariables = {
-  camera: "--camera", macro: "--macro", lift: "--lift", interior: "--interior", dive: "--dive",
+  camera: "--camera", macro: "--macro", detailCamera: "--detail-camera", lift: "--lift", interior: "--interior", dive: "--dive",
   warm: "--warm", cold: "--cold", closing: "--closing", modelMix: "--model-mix",
 } as const;
 const directionKeys = Object.keys(directionVariables) as (keyof typeof directionVariables)[];
@@ -32,6 +32,8 @@ function schedulePreparation(callback: () => void) {
 function composeChapters(timeline: gsap.core.Timeline, panels: HTMLElement[]) {
   for (const [index, panel] of panels.entries()) {
     const start = chapterTimes[index];
+    const chapter = panel.dataset.filmPanel;
+    if (chapter) timeline.addLabel(chapter, start);
     const next = chapterTimes[index + 1];
     const exitDuration = panel.dataset.filmPanel === "termica" ? 0.025 : 0.04;
     if (next !== undefined) timeline.to(panel, { opacity: 0, duration: exitDuration, ease: "sine.inOut" }, next - exitDuration + 0.009);
@@ -39,9 +41,9 @@ function composeChapters(timeline: gsap.core.Timeline, panels: HTMLElement[]) {
 
     const title = panel.querySelectorAll(".chapter-title [data-text-unit]");
     const details = panel.querySelectorAll("[data-film-detail], .chapter-description [data-text-unit]");
-    timeline.fromTo(title, { yPercent: index === 0 ? 16 : 106, opacity: index === 0 ? 0.8 : 0 }, {
-      yPercent: 0, opacity: 1, duration: 0.053, stagger: 0.004, ease: "power3.out",
-    }, start + (index === 0 ? 0 : 0.009));
+    timeline.fromTo(title, { yPercent: index === 0 ? 16 : 78, opacity: index === 0 ? 0.8 : 0 }, {
+      yPercent: 0, opacity: 1, duration: 0.055, stagger: 0.003, ease: "power2.out",
+    }, start + (index === 0 ? 0 : 0.004));
     if (index > 0) {
       timeline.fromTo(details, { y: 15, opacity: 0 }, {
         y: 0, opacity: 1, duration: 0.043, stagger: 0.005, ease: "power2.out",
@@ -57,9 +59,11 @@ export function activateCinematic(scene: HTMLElement, insideSequence?: FrameSequ
   const canvas = scene.querySelector<HTMLCanvasElement>("[data-inside-canvas]");
   const asset = scene.querySelector<HTMLElement>("[data-inside-asset]");
   const studioCanvas = scene.querySelector<HTMLCanvasElement>("[data-transit-studio]");
+  const art = scene.querySelector<HTMLElement>(".cinematic-art");
+  const thermalCue = scene.querySelector<HTMLElement>(".thermal-cue");
   const specification = document.getElementById("ficha-tecnica");
   const onSpecAnchor = location.hash === "#ficha-tecnica" && (specification?.getBoundingClientRect().top ?? Infinity) < innerHeight;
-  if (!progressBar || panels.length !== chapterTimes.length) return;
+  if (!art || !progressBar || panels.length !== chapterTimes.length) return;
 
   gsap.registerPlugin(ScrollTrigger);
   let player: ReturnType<typeof createFramePlayer>;
@@ -87,7 +91,7 @@ export function activateCinematic(scene: HTMLElement, insideSequence?: FrameSequ
         start: "top top",
         end: () => `+=${Math.round(scene.clientHeight * (mobile.matches ? 4.15 : 4.7))}`,
         pin: true,
-        scrub: mobile.matches ? 0.23 : 0.25,
+        scrub: mobile.matches ? 0.18 : 0.21,
         refreshPriority: -1,
         invalidateOnRefresh: true,
         onToggle: () => callbacks.onToggle?.(),
@@ -99,6 +103,7 @@ export function activateCinematic(scene: HTMLElement, insideSequence?: FrameSequ
     composeChapters(timeline, panels);
 
     let lastChapter = -1;
+    let lastThermalPosition = 47;
     const previous: Partial<Record<keyof typeof directionVariables, number>> = {};
     const update = () => {
       const progress = timeline.progress();
@@ -123,7 +128,12 @@ export function activateCinematic(scene: HTMLElement, insideSequence?: FrameSequ
         const value = Math.round(direction[key] * 10000) / 10000;
         if (previous[key] === value) continue;
         previous[key] = value;
-        scene.style.setProperty(directionVariables[key], String(value));
+        art.style.setProperty(directionVariables[key], String(value));
+      }
+      const thermalPosition = Math.round((47 - direction.warm * 43 + direction.cold * 48) * 10) / 10;
+      if (thermalPosition !== lastThermalPosition) {
+        thermalCue?.style.setProperty("--thermal-position", `${thermalPosition}%`);
+        lastThermalPosition = thermalPosition;
       }
       if (studioCanvas && !studioRequested && visible && progress < 0.99) {
         studioRequested = true;
@@ -202,7 +212,8 @@ export function activateCinematic(scene: HTMLElement, insideSequence?: FrameSequ
     context.revert();
     player?.destroy();
     studio?.dispose();
-    for (const key of directionKeys) scene.style.removeProperty(directionVariables[key]);
+    for (const key of directionKeys) art.style.removeProperty(directionVariables[key]);
+    thermalCue?.style.removeProperty("--thermal-position");
     asset?.dispatchEvent(new CustomEvent("transit:inside-progress", { detail: { progress: 0, active: false } }));
     delete scene.dataset.filmActive;
     delete scene.dataset.filmVisible;

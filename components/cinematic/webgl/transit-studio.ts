@@ -71,6 +71,7 @@ export function createTransitStudio(canvas: HTMLCanvasElement, schedule: StudioS
   let lost = false;
   let disposed = false;
   let active = false;
+  let ready = false;
   let drawnProgress = -1;
   let dirty = true;
   let shadowPose = -1;
@@ -95,6 +96,7 @@ export function createTransitStudio(canvas: HTMLCanvasElement, schedule: StudioS
     renderer.setPixelRatio(ratio * quality);
     renderer.setSize(width, height, false);
     camera.aspect = width / height;
+    camera.updateProjectionMatrix();
   }
 
   function adaptResolution(time: number) {
@@ -133,9 +135,13 @@ export function createTransitStudio(canvas: HTMLCanvasElement, schedule: StudioS
       0.33 + lift * 0.78 + opening * 1.18 + dive * 0.17 + (settings?.cameraY ?? 0),
       Math.cos(angle) * distance + (settings?.cameraZ ?? 0),
     );
-    camera.fov = 32 + dive * 6 - opening * 3 + (settings?.fov ?? 0);
-    camera.zoom = settings?.zoom ?? 1;
-    camera.updateProjectionMatrix();
+    const fov = 32 + dive * 6 - opening * 3 + (settings?.fov ?? 0);
+    const zoom = settings?.zoom ?? 1;
+    if (camera.fov !== fov || camera.zoom !== zoom) {
+      camera.fov = fov;
+      camera.zoom = zoom;
+      camera.updateProjectionMatrix();
+    }
     camera.lookAt(settings?.targetX ?? 0, lift * 0.25 + opening * 0.57 - closing * 0.16 + (settings?.targetY ?? 0), settings?.targetZ ?? 0);
     if (settings) {
       camera.rotateX(radians(settings.pitch));
@@ -165,16 +171,23 @@ export function createTransitStudio(canvas: HTMLCanvasElement, schedule: StudioS
     }
     drawnProgress = progress;
     dirty = false;
-    canvas.dataset.studioReady = "";
+    if (!ready) {
+      ready = true;
+      canvas.dataset.studioReady = "";
+    }
   }
 
   function queueDraw() {
-    if (!cancelDraw && active && !lost && !disposed) cancelDraw = schedule(draw);
+    if (cancelDraw || !active || lost || disposed || !frame) return;
+    if (dirty || (frame.modelMix >= 0.001 && Math.abs(drawnProgress - progress) >= 0.00045)) cancelDraw = schedule(draw);
   }
 
   function resize() {
-    width = canvas.clientWidth;
-    height = canvas.clientHeight;
+    const nextWidth = canvas.clientWidth;
+    const nextHeight = canvas.clientHeight;
+    if (width === nextWidth && height === nextHeight) return;
+    width = nextWidth;
+    height = nextHeight;
     if (!width || !height || lost) return;
     fitBuffer();
     dirty = true;
