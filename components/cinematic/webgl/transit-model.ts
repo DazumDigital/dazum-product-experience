@@ -35,6 +35,7 @@ export function createTransitModel() {
   const enamel = new THREE.MeshStandardMaterial({ ...referenceEnamel, bumpMap: surface, bumpScale: 0.0055 });
   const steel = new THREE.MeshStandardMaterial({ color: 0xc4c8c5, roughness: 0.23, metalness: 0.93, side: THREE.DoubleSide });
   const cap = new THREE.MeshStandardMaterial({ color: 0x626f52, roughness: 0.60, metalness: 0.04 });
+  const capTint = new THREE.Color().setRGB(cap.color.r / enamel.color.r, cap.color.g / enamel.color.g, cap.color.b / enamel.color.b);
   const dark = new THREE.MeshStandardMaterial({ color: 0x202520, roughness: 0.54, metalness: 0.05 });
   const crossSection = new THREE.MeshStandardMaterial({ color: 0x8e9d88, metalness: 0.82, roughness: 0.35, side: THREE.DoubleSide });
   const whole = [0, Math.PI * 2] as const;
@@ -69,14 +70,19 @@ export function createTransitModel() {
     cut.add(edgeGroup);
   }
 
-  lid.add(lathe([[0.462, 0], [0.477, 0.012], [0.477, 0.125], [0.458, 0.151], [0.351, 0.18], [0, 0.187]], cap));
+  lid.add(lathe([
+    [0.462, 0], [0.477, 0.012], [0.477, 0.124], [0.462, 0.150], [0.423, 0.170],
+    [0.388, 0.174], [0.367, 0.154], [0.342, 0.091], [0, 0.088],
+  ], cap));
   const hinge = new THREE.Group();
-  hinge.position.set(0, 0.183, -0.235);
-  const flip = new THREE.Mesh(new RoundedBoxGeometry(0.54, 0.051, 0.285, 4, 0.025), dark);
-  flip.position.set(0, 0.013, 0.13);
+  hinge.position.set(0, 0.178, -0.271);
+  const flip = new THREE.Mesh(new RoundedBoxGeometry(0.54, 0.054, 0.262, 4, 0.026), dark);
+  flip.position.set(0, 0.027, 0.12);
   flip.castShadow = true;
-  const latch = new THREE.Mesh(new RoundedBoxGeometry(0.32, 0.029, 0.235, 3, 0.014), cap);
-  latch.position.set(0, 0.193, 0.099);
+  const latch = new THREE.Mesh(new RoundedBoxGeometry(0.298, 0.066, 0.274, 3, 0.024), cap);
+  latch.position.set(0, 0.124, 0.087);
+  latch.castShadow = true;
+  latch.receiveShadow = true;
   hinge.add(flip);
   lid.add(hinge, latch);
   product.add(jacket, removableFront, liner, cut, lid);
@@ -143,6 +149,7 @@ export function createTransitModel() {
         material.roughness = values.roughness;
         material.metalness = values.metalness;
       }
+      cap.color.copy(enamel.color).multiply(capTint);
     },
     dispose() {
       logoSource.onload = logoSource.onerror = null;

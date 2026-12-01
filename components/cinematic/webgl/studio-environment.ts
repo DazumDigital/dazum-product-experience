@@ -1,7 +1,8 @@
 import * as THREE from "three";
 
 export function createStudioEnvironment(renderer: THREE.WebGLRenderer) {
-  const width = 256;
+  // The reflection map contains broad studio lights, without high-frequency image detail.
+  const width = 128;
   const height = width / 2;
   const data = new Uint8Array(width * height * 4);
   for (let y = 0; y < height; y++) {

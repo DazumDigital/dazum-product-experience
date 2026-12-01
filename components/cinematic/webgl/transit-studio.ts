@@ -78,13 +78,13 @@ export function createTransitStudio(canvas: HTMLCanvasElement, schedule: StudioS
   let drawnProgress = -1;
   let dirty = true;
   let shadowPose = -1;
+  let lastShadowAt = -Infinity;
   let cancelDraw: (() => void) | undefined;
   let settings: StudioSettings | null = null;
   let inspection: InspectionView | undefined;
   let appliedColor = referenceEnamel.color;
   let shadowYaw = Infinity;
   let shadowFlip = Infinity;
-  let lastShadowAt = -Infinity;
   let quality = 1;
   let slowDraws = 0;
   let quickDraws = 0;
@@ -92,9 +92,9 @@ export function createTransitStudio(canvas: HTMLCanvasElement, schedule: StudioS
   let lastDrawCost = 0;
   const radians = THREE.MathUtils.degToRad;
   const markers = [
-    { id: "lid", position: new THREE.Vector3(0.27, 1.63, 0.35) },
-    { id: "rim", position: new THREE.Vector3(0.47, 1.41, 0.06) },
-    { id: "body", position: new THREE.Vector3(-0.44, -0.17, 0.2) },
+    { id: "lid", position: new THREE.Vector3(0.27, 1.63, 0.35), xOffset: -11, yOffset: -16 },
+    { id: "rim", position: new THREE.Vector3(0.47, 1.41, 0.06), xOffset: 13, yOffset: 13 },
+    { id: "body", position: new THREE.Vector3(-0.44, -0.17, 0.2), xOffset: 0, yOffset: 0 },
   ].map((marker) => ({ ...marker, element: canvas.parentElement?.querySelector<HTMLElement>(`[data-product-marker="${marker.id}"]`) }));
   const projected = new THREE.Vector3();
 
@@ -148,7 +148,7 @@ export function createTransitStudio(canvas: HTMLCanvasElement, schedule: StudioS
     const rise = inspection?.rise ?? 0;
     camera.position.set(
       Math.sin(angle) * distance + (settings?.cameraX ?? 0),
-      0.33 + rise + lift * 0.78 + opening * 1.18 + dive * 0.17 + (settings?.cameraY ?? 0),
+      (inspection ? 1.92 : 0.33) + rise + lift * 0.78 + opening * 1.18 + dive * 0.17 + (settings?.cameraY ?? 0),
       Math.cos(angle) * distance + (settings?.cameraZ ?? 0),
     );
     const fov = 32 + dive * 6 - opening * 3 + (settings?.fov ?? 0);
@@ -168,7 +168,7 @@ export function createTransitStudio(canvas: HTMLCanvasElement, schedule: StudioS
     insideLight.color.copy(neutral).lerp(amber, warm).lerp(ice, cold);
     rim.color.copy(neutral).lerp(amber, warm * 0.74).lerp(ice, cold * 0.88);
     key.intensity = (2.4 - interior * 0.62) * (settings?.key ?? 1);
-    fill.intensity = 1.05 * (settings?.fill ?? 1);
+    fill.intensity = (inspection ? 1.27 : 1.05) * (settings?.fill ?? 1);
     rim.intensity = 2.7 * (settings?.rim ?? 1);
     atmosphere.update(progress, warm * interior, cold * interior, renderer.getPixelRatio());
     if (renderer.shadowMap.enabled) {
@@ -181,8 +181,9 @@ export function createTransitStudio(canvas: HTMLCanvasElement, schedule: StudioS
         }
       } else {
         const currentShadowPose = lift + interior * 2;
-        if (dirty || Math.abs(currentShadowPose - shadowPose) > 0.065) {
+        if (dirty || (started - lastShadowAt > 46 && Math.abs(currentShadowPose - shadowPose) > 0.068)) {
           renderer.shadowMap.needsUpdate = true;
+          lastShadowAt = started;
           shadowPose = currentShadowPose;
         }
       }
@@ -190,11 +191,11 @@ export function createTransitStudio(canvas: HTMLCanvasElement, schedule: StudioS
     renderer.render(scene, camera);
     lastDrawCost = performance.now() - started;
     if (inspection) {
-      for (const { position, element } of markers) {
+      for (const { position, element, xOffset, yOffset } of markers) {
         if (!element) continue;
         model.product.localToWorld(projected.copy(position)).project(camera);
-        const x = THREE.MathUtils.clamp(Math.round((projected.x * 0.5 + 0.5) * width), 24, width - 24);
-        const y = THREE.MathUtils.clamp(Math.round((0.5 - projected.y * 0.5) * height), 24, height - 24);
+        const x = THREE.MathUtils.clamp(Math.round((projected.x * 0.5 + 0.5) * width) + xOffset, 24, width - 24);
+        const y = THREE.MathUtils.clamp(Math.round((0.5 - projected.y * 0.5) * height) + yOffset, 24, height - 24);
         const transform = `translate3d(${x}px, ${y}px, 0px)`;
         if (element.style.transform !== transform) element.style.transform = transform;
       }
@@ -250,6 +251,11 @@ export function createTransitStudio(canvas: HTMLCanvasElement, schedule: StudioS
       if (active) queueDraw();
     },
     renderInspection(view: InspectionView, visible: boolean) {
+      if (!inspection) {
+        key.position.set(3.1, 6.2, 3.7);
+        key.shadow.radius = 2.4;
+        floor.material.opacity = 0.16;
+      }
       inspection = view;
       frame = inspectionDirection;
       active = visible;
