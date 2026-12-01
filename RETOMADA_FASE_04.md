@@ -1,5 +1,23 @@
 # Retomada da Fase 04 · Interactive Product Experience
 
+## Fase 04B · 01/12/2026
+
+A revisão partiu da Fase 04 aprovada no commit `76c2bd3`. O CLI oficial registrou 51% restantes na primeira leitura desta revisão. O corte da janela de cinco horas continua em 40% restantes.
+
+- O Hero aproxima as inclinações das vistas frontal e em ângulo. A entrada da fotografia da tampa usa uma máscara progressiva de borda suave, com faixa de passagem de 12% da altura do palco. A comparação foi orientada pela captura 05 do ZIP da Fase 04B.
+- Na passagem para o WebGL, máscaras complementares limitam a área onde duas representações aparecem juntas. A tampa se recompõe antes da troca final para a fotografia. A iluminação quente e fria usa o mesmo progresso, e o scrub mais curto preserva a rolagem reversível.
+- O palco captura o ponteiro após detectar arrasto horizontal, inclusive sobre hotspots. O clique continua selecionando o detalhe. A interação pausa a rotação automática e o novo gesto assume o ângulo corrente, inclusive durante a restauração.
+- Os controles da vitrine são rotação, zoom, **Restaurar vista** e **Rotação automática**. A vitrine exibe o verde militar. A articulação e a personalização de materiais continuam disponíveis no modelo e no Cinematic Studio.
+- `gsap-scrolltrigger`, `gsap-timeline`, `choreograph`, `gestures` e `animation-performance` orientaram o scrub, a composição das transições e a captura de ponteiro. As animações usam as timelines e o agendamento que já existiam.
+
+Build Webpack, TypeScript e lint passaram. No Chrome com Intel Iris Xe, passaram as transições de ida e volta, o giro após os três marcadores e os três botões de detalhe, os sliders, a restauração e a retomada da rotação automática. Com toque emulado, o arrasto sobre o hotspot girou o modelo em 82° e o gesto vertical rolou 148 px. Movimento reduzido e fallback fotográfico também passaram.
+
+A captura do Hero em repouso tem o mesmo SHA-256 da versão aprovada. As capturas intermediárias mostram a sobreposição restrita à faixa de transição, que ainda pode ser percebida ao pausar na troca para a tampa. A prévia da porta 3001 respondeu com a vitrine revisada. No Cinematic Studio, foram verificados o preset frio, o ajuste de zoom pelo teclado, a exportação JSON e a restauração.
+
+Os ajustes de movimento estão em `app/globals.css`, `app/cinematic.css`, `components/product-hero/product-hero.tsx`, `components/product-hero/use-hero-motion.ts`, `components/cinematic/cinematic-direction.ts`, `components/cinematic/cinematic-timeline.ts` e `components/cinematic/webgl/transit-studio.ts`. A vitrine foi ajustada em `app/product-explorer.css` e nos arquivos `product-explorer.tsx`, `inspection-motion.ts` e `exploration-state.ts` de `components/cinematic/webgl/`. O README descreve a interface pública atual.
+
+Para retomar, teste os gestos e as máscaras no Safari e em telefone físico. As capturas e os resultados locais desta revisão estão em `screenshots/fase-04b/`. A prévia usa a porta 3001 e os comandos abaixo.
+
 ## Ponto de partida
 
 A Fase 03B foi aprovada visualmente em 30/11/2026. Em 01/12/2026, o commit local `68f2879ea2d55a1afd7dbc1c02da6ed86f0dca81` estava limpo e coincidia com o GitHub. O backup local dessa versão está em `recovery/dazum-fase-03b-pre-04.zip`.

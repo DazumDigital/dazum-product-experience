@@ -62,7 +62,7 @@ Em `npm run dev`, role até os capítulos após o Hero e abra **Cinematic Studio
 
 Na reconstrução, **Explorar em 3D** leva à vitrine `#exploracao-360`, logo antes da ficha técnica. Arraste na horizontal para girar ou use o controle de rotação com as setas. O zoom tem controle próprio. **Restaurar vista** centraliza a câmera e retorna ao zoom inicial.
 
-A tampa Flip Top, o ângulo elevado, os hotspots e as amostras de acabamento têm controles próprios. Grafite e areia são acabamentos conceituais. A rotação automática pausa na interação e pode ser reativada no botão dedicado. Com movimento reduzido, a vitrine permanece manual. Se o WebGL falhar, a vitrine exibe uma fotografia e mantém os detalhes do produto acessíveis.
+Os hotspots da tampa, do anel e do corpo aceitam clique ou toque. O arrasto horizontal pode começar sobre qualquer um deles. A vitrine apresenta o acabamento verde militar. A rotação automática pausa na interação e pode ser reativada no botão dedicado. Com movimento reduzido, a vitrine permanece manual. Se o WebGL falhar, a vitrine exibe uma fotografia e mantém os detalhes do produto acessíveis.
 
 ## Referências do ZIP
 
