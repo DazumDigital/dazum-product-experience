@@ -4,6 +4,7 @@ import type { InspectionView } from "./exploration-state";
 import { createStudioEnvironment } from "./studio-environment";
 import { createTransitModel } from "./transit-model";
 import { referenceEnamel, type StudioSettings } from "./studio-settings";
+import { prepareStudio } from "./studio-timing";
 import { createContactShadow, createTransitAtmosphere } from "./transit-atmosphere";
 
 export type StudioSchedule = (callback: () => void) => () => void;
@@ -24,6 +25,7 @@ export function createTransitStudio(canvas: HTMLCanvasElement, schedule: StudioS
   if (!context) return;
   const debug = context.getExtension("WEBGL_debug_renderer_info");
   const software = !!debug && /SwiftShader|llvmpipe|Software Rasterizer/i.test(String(context.getParameter(debug.UNMASKED_RENDERER_WEBGL)));
+  const parallelCompile = !software && context.getExtension("KHR_parallel_shader_compile") !== null;
   const renderer = new THREE.WebGLRenderer({ canvas, context });
   renderer.setClearColor(0, 0);
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -81,6 +83,7 @@ export function createTransitStudio(canvas: HTMLCanvasElement, schedule: StudioS
   let shadowPose = -1;
   let lastShadowAt = -Infinity;
   let cancelDraw: (() => void) | undefined;
+  let cancelWarmup: (() => void) | undefined;
   let settings: StudioSettings | null = null;
   let inspection: InspectionView | undefined;
   let appliedColor = referenceEnamel.color;
@@ -213,6 +216,14 @@ export function createTransitStudio(canvas: HTMLCanvasElement, schedule: StudioS
       ready = true;
       canvas.dataset.studioReady = "";
       events.onReady?.();
+      if (!inspection && parallelCompile && progress < 0.33) {
+        cancelWarmup = prepareStudio(() => {
+          cancelWarmup = undefined;
+          if (lost || disposed || !active || progress >= 0.34) return;
+          void renderer.compileAsync(model.liner, camera, scene).catch(() => undefined);
+          void renderer.compileAsync(atmosphere.particles, camera, scene).catch(() => undefined);
+        });
+      }
     }
   }
 
@@ -235,6 +246,7 @@ export function createTransitStudio(canvas: HTMLCanvasElement, schedule: StudioS
 
   function loseContext() {
     lost = true;
+    cancelWarmup?.();
     cancelDraw?.();
     cancelDraw = undefined;
     delete canvas.dataset.studioReady;
@@ -287,6 +299,7 @@ export function createTransitStudio(canvas: HTMLCanvasElement, schedule: StudioS
     },
     dispose() {
       disposed = true;
+      cancelWarmup?.();
       cancelDraw?.();
       observer.disconnect();
       canvas.removeEventListener("webglcontextlost", loseContext);

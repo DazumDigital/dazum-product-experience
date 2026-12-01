@@ -100,6 +100,7 @@ export function activateCinematic(scene: HTMLElement, insideSequence?: FrameSequ
         if (settings.warm >= 0) direction.warm = settings.warm;
         if (settings.cold >= 0) direction.cold = settings.cold;
       }
+      art.toggleAttribute("data-studio-handoff", direction.modelMix > 0.024 && direction.modelMix < 0.976);
       for (const key of directionKeys) {
         const value = Math.round(direction[key] * 10000) / 10000;
         if (previous[key] === value) continue;
@@ -165,6 +166,7 @@ export function activateCinematic(scene: HTMLElement, insideSequence?: FrameSequ
     player?.destroy();
     studio?.dispose();
     for (const key of directionKeys) art.style.removeProperty(directionVariables[key]);
+    art.removeAttribute("data-studio-handoff");
     thermalCue?.style.removeProperty("--thermal-position");
     asset?.dispatchEvent(new CustomEvent("transit:inside-progress", { detail: { progress: 0, active: false } }));
     delete scene.dataset.filmActive;

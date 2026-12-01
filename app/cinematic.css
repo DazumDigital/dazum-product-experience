@@ -109,7 +109,8 @@
 .cinematic-reticle::after { grid-area: 1 / 1; width: calc(100% + 2rem); height: 1px; content: ""; background: linear-gradient(90deg, #d7e2cb69 0 10px, transparent 0 calc(100% - 10px), #d7e2cb69 0); }
 
 .cinematic-representations { display: contents; }
-.cinematic-scene[data-film-active] .cinematic-representations { display: block; position: absolute; inset: 0; isolation: isolate; }
+.cinematic-scene[data-film-active] .cinematic-representations { display: block; position: absolute; inset: 0; }
+.cinematic-art[data-studio-handoff] .cinematic-representations { isolation: isolate; }
 
 .cinematic-assembly, .inside-visual {
   position: relative;
@@ -163,10 +164,10 @@
   translate: -50% -50%;
   width: calc(var(--art-size) * 1.12);
   height: calc(var(--art-size) * 1.12);
-  mix-blend-mode: plus-lighter;
   mask-image: linear-gradient(black calc(var(--studio-edge) - 9%), #000c calc(var(--studio-edge) - 4%), #0003 calc(var(--studio-edge) + 4%), transparent calc(var(--studio-edge) + 9%));
   pointer-events: none;
 }
+.cinematic-art[data-studio-handoff] .cinematic-webgl { mix-blend-mode: plus-lighter; }
 .cinematic-product-motion {
   position: absolute;
   inset: 0;

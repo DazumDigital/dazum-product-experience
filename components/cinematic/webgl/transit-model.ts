@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
+import { mergeGeometries, mergeVertices } from "three/addons/utils/BufferGeometryUtils.js";
 import { transit } from "@/lib/product";
 import { referenceEnamel } from "./studio-settings";
 
@@ -116,10 +117,10 @@ export function createTransitModel() {
     cut.add(edgeGroup);
   }
 
-  lid.add(lathe([
+  const capRim = lathe([
     [0.462, 0], [0.477, 0.012], [0.477, 0.124], [0.462, 0.150], [0.423, 0.170],
     [0.388, 0.174], [0.367, 0.154], [0.342, 0.091], [0, 0.088],
-  ], cap));
+  ], cap);
 
   // Visible recess and tab shapes follow the top view of the physical cap.
   const capTop = new THREE.Shape();
@@ -135,12 +136,24 @@ export function createTransitModel() {
   drinkingRecess.quadraticCurveTo(0.27, -0.285, 0.222, -0.285);
   drinkingRecess.closePath();
   capTop.holes.push(drinkingRecess);
-  const deck = new THREE.Mesh(new THREE.ExtrudeGeometry(capTop, {
+  const deckGeometry = new THREE.ExtrudeGeometry(capTop, {
     depth: 0.032, bevelThickness: 0.005, bevelSize: 0.004, bevelSegments: 1, curveSegments: 12,
-  }), cap);
-  deck.rotation.x = -Math.PI / 2;
-  deck.position.y = 0.116;
-  deck.castShadow = deck.receiveShadow = true;
+  });
+  deckGeometry.rotateX(-Math.PI / 2).translate(0, 0.116, 0);
+  const indexedDeck = mergeVertices(deckGeometry);
+  const capGeometry = mergeGeometries([capRim.geometry, indexedDeck]);
+  indexedDeck.dispose();
+  if (capGeometry) {
+    const shell = new THREE.Mesh(capGeometry, cap);
+    shell.castShadow = shell.receiveShadow = true;
+    lid.add(shell);
+    capRim.geometry.dispose();
+    deckGeometry.dispose();
+  } else {
+    const deck = new THREE.Mesh(deckGeometry, cap);
+    deck.castShadow = deck.receiveShadow = true;
+    lid.add(capRim, deck);
+  }
 
   const tabOutline = new THREE.Shape();
   tabOutline.moveTo(-0.239, -0.061);
@@ -164,7 +177,7 @@ export function createTransitModel() {
   latch.receiveShadow = true;
   const seal = lathe([[0.334, -0.007], [0.338, -0.039], [0.365, -0.042], [0.38, -0.025], [0.379, 0.002]], dark);
   hinge.add(flip);
-  lid.add(deck, hinge, latch, seal);
+  lid.add(hinge, latch, seal);
   product.add(jacket, removableFront, liner, cut, lid);
 
   const logoMaterial = new THREE.MeshStandardMaterial({ transparent: true, opacity: 0, roughness: 0.7, depthWrite: false });
@@ -205,6 +218,7 @@ export function createTransitModel() {
 
   return {
     product,
+    liner,
     logoLoaded,
     position(lift: number, interior: number, tilt: number, flipAngle = 0, spread = 0) {
       const coverage = 1 - interior;
