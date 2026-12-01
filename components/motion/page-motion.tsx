@@ -4,9 +4,9 @@ import { useEffect } from "react";
 import { attachMicrointeractions } from "./microinteractions";
 import { attachScrollReveal } from "./scroll-reveal";
 
-function keepInitialTechnicalAnchor() {
-  if (location.hash !== "#ficha-tecnica" || !("ResizeObserver" in window)) return;
-  const section = document.getElementById("ficha-tecnica");
+function keepInitialSectionAnchor() {
+  if (!["#exploracao-360", "#ficha-tecnica"].includes(location.hash) || !("ResizeObserver" in window)) return;
+  const section = document.getElementById(location.hash.slice(1));
   const main = section?.closest("main");
   if (!section || !main) return;
 
@@ -26,7 +26,7 @@ function keepInitialTechnicalAnchor() {
 export function PageMotion() {
   useEffect(() => {
     const preference = window.matchMedia("(prefers-reduced-motion: reduce)");
-    const releaseAnchor = keepInitialTechnicalAnchor();
+    const releaseAnchor = keepInitialSectionAnchor();
     let cleanup: (() => void) | undefined;
 
     function sync() {

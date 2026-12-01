@@ -1,5 +1,6 @@
 import type { CSSProperties } from "react";
 import { CinematicExperience } from "@/components/cinematic/cinematic-experience";
+import { ProductExplorer } from "@/components/cinematic/webgl/product-explorer";
 import { PageMotion } from "@/components/motion/page-motion";
 import { RevealText } from "@/components/motion/reveal-text";
 import { ProductHero } from "@/components/product-hero/product-hero";
@@ -22,6 +23,7 @@ export default async function Home() {
       {StudioPanel && <StudioPanel />}
       <ProductHero product={transit} />
       <CinematicExperience />
+      <ProductExplorer />
       <section id="ficha-tecnica" aria-labelledby="spec-title" className="specifications px-gutter">
         <div className="specifications-inner mx-auto grid max-w-[88rem]">
           <div>

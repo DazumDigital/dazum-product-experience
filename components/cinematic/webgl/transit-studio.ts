@@ -1,11 +1,14 @@
 import * as THREE from "three";
-import { transition, type FilmDirection } from "../cinematic-direction";
+import { sampleDirection, transition, type FilmDirection } from "../cinematic-direction";
+import type { InspectionView } from "./exploration-state";
 import { createStudioEnvironment } from "./studio-environment";
 import { createTransitModel } from "./transit-model";
 import { referenceEnamel, type StudioSettings } from "./studio-settings";
 import { createContactShadow, createTransitAtmosphere } from "./transit-atmosphere";
 
 export type StudioSchedule = (callback: () => void) => () => void;
+type StudioEvents = { onReady?: () => void; onLost?: () => void };
+const inspectionDirection = { ...sampleDirection(0), modelMix: 1 };
 
 function studioWhite(kelvin: number, color: THREE.Color) {
   const t = kelvin / 100;
@@ -16,7 +19,7 @@ function studioWhite(kelvin: number, color: THREE.Color) {
   return color.setRGB(channel(red), channel(green), channel(blue), THREE.SRGBColorSpace);
 }
 
-export function createTransitStudio(canvas: HTMLCanvasElement, schedule: StudioSchedule) {
+export function createTransitStudio(canvas: HTMLCanvasElement, schedule: StudioSchedule, events: StudioEvents = {}) {
   const context = canvas.getContext("webgl2", { alpha: true, antialias: true, powerPreference: "high-performance" });
   if (!context) return;
   const debug = context.getExtension("WEBGL_debug_renderer_info");
@@ -77,7 +80,11 @@ export function createTransitStudio(canvas: HTMLCanvasElement, schedule: StudioS
   let shadowPose = -1;
   let cancelDraw: (() => void) | undefined;
   let settings: StudioSettings | null = null;
-  let exploring = false;
+  let inspection: InspectionView | undefined;
+  let appliedColor = referenceEnamel.color;
+  let shadowYaw = Infinity;
+  let shadowFlip = Infinity;
+  let lastShadowAt = -Infinity;
   let quality = 1;
   let slowDraws = 0;
   let quickDraws = 0;
@@ -119,9 +126,17 @@ export function createTransitStudio(canvas: HTMLCanvasElement, schedule: StudioS
     const started = performance.now();
     adaptResolution(started);
     const { dive, lift, interior, warm, cold } = frame;
-    const closing = exploring ? 0 : frame.closing;
-    model.position(lift, interior, transition(progress, 0.19, 0.40) * (1 - closing), radians(settings?.flip ?? 0), settings?.spread);
+    const { closing } = frame;
+    const flip = inspection?.flip ?? settings?.flip ?? 0;
+    model.position(lift, interior, transition(progress, 0.19, 0.40) * (1 - closing), radians(flip), settings?.spread);
     model.product.position.set(settings?.x ?? 0, settings?.y ?? 0, settings?.z ?? 0);
+    if (inspection) {
+      model.product.rotateY(radians(inspection.yaw));
+      if (inspection.color !== appliedColor) {
+        appliedColor = inspection.color;
+        model.setEnamel({ ...referenceEnamel, color: appliedColor });
+      }
+    }
     if (settings) {
       model.product.rotateX(radians(settings.rotateX));
       model.product.rotateY(radians(settings.rotateY));
@@ -129,20 +144,21 @@ export function createTransitStudio(canvas: HTMLCanvasElement, schedule: StudioS
     }
     const opening = dive * (1 - transition(progress, 0.444, 0.54));
     const angle = 0.035 + lift * 0.21 - dive * 0.15 + radians(settings?.orbit ?? 0);
-    const distance = 7.2 - dive * 0.72 - opening * 1.12 + closing * 0.57 + (settings?.dolly ?? 0);
+    const distance = (inspection ? 8.1 : 7.2) - dive * 0.72 - opening * 1.12 + closing * 0.57 + (settings?.dolly ?? 0);
+    const rise = inspection?.rise ?? 0;
     camera.position.set(
       Math.sin(angle) * distance + (settings?.cameraX ?? 0),
-      0.33 + lift * 0.78 + opening * 1.18 + dive * 0.17 + (settings?.cameraY ?? 0),
+      0.33 + rise + lift * 0.78 + opening * 1.18 + dive * 0.17 + (settings?.cameraY ?? 0),
       Math.cos(angle) * distance + (settings?.cameraZ ?? 0),
     );
     const fov = 32 + dive * 6 - opening * 3 + (settings?.fov ?? 0);
-    const zoom = settings?.zoom ?? 1;
+    const zoom = inspection?.zoom ?? settings?.zoom ?? 1;
     if (camera.fov !== fov || camera.zoom !== zoom) {
       camera.fov = fov;
       camera.zoom = zoom;
       camera.updateProjectionMatrix();
     }
-    camera.lookAt(settings?.targetX ?? 0, lift * 0.25 + opening * 0.57 - closing * 0.16 + (settings?.targetY ?? 0), settings?.targetZ ?? 0);
+    camera.lookAt(settings?.targetX ?? 0, rise * 0.16 + lift * 0.25 + opening * 0.57 - closing * 0.16 + (settings?.targetY ?? 0), settings?.targetZ ?? 0);
     if (settings) {
       camera.rotateX(radians(settings.pitch));
       camera.rotateY(radians(settings.yaw));
@@ -155,18 +171,32 @@ export function createTransitStudio(canvas: HTMLCanvasElement, schedule: StudioS
     fill.intensity = 1.05 * (settings?.fill ?? 1);
     rim.intensity = 2.7 * (settings?.rim ?? 1);
     atmosphere.update(progress, warm * interior, cold * interior, renderer.getPixelRatio());
-    const currentShadowPose = lift + interior * 2;
-    if (renderer.shadowMap.enabled && (dirty || Math.abs(currentShadowPose - shadowPose) > 0.065)) {
-      renderer.shadowMap.needsUpdate = true;
-      shadowPose = currentShadowPose;
+    if (renderer.shadowMap.enabled) {
+      if (inspection) {
+        if (started - lastShadowAt > 48 && (Math.abs(inspection.yaw - shadowYaw) > 3.5 || Math.abs(flip - shadowFlip) > 2)) {
+          renderer.shadowMap.needsUpdate = true;
+          lastShadowAt = started;
+          shadowYaw = inspection.yaw;
+          shadowFlip = flip;
+        }
+      } else {
+        const currentShadowPose = lift + interior * 2;
+        if (dirty || Math.abs(currentShadowPose - shadowPose) > 0.065) {
+          renderer.shadowMap.needsUpdate = true;
+          shadowPose = currentShadowPose;
+        }
+      }
     }
     renderer.render(scene, camera);
     lastDrawCost = performance.now() - started;
-    if (exploring) {
+    if (inspection) {
       for (const { position, element } of markers) {
+        if (!element) continue;
         model.product.localToWorld(projected.copy(position)).project(camera);
-        element?.style.setProperty("--point-x", `${(projected.x * 0.5 + 0.5) * 100}%`);
-        element?.style.setProperty("--point-y", `${(0.5 - projected.y * 0.5) * 100}%`);
+        const x = THREE.MathUtils.clamp(Math.round((projected.x * 0.5 + 0.5) * width), 24, width - 24);
+        const y = THREE.MathUtils.clamp(Math.round((0.5 - projected.y * 0.5) * height), 24, height - 24);
+        const transform = `translate3d(${x}px, ${y}px, 0px)`;
+        if (element.style.transform !== transform) element.style.transform = transform;
       }
     }
     drawnProgress = progress;
@@ -174,6 +204,7 @@ export function createTransitStudio(canvas: HTMLCanvasElement, schedule: StudioS
     if (!ready) {
       ready = true;
       canvas.dataset.studioReady = "";
+      events.onReady?.();
     }
   }
 
@@ -199,6 +230,7 @@ export function createTransitStudio(canvas: HTMLCanvasElement, schedule: StudioS
     cancelDraw?.();
     cancelDraw = undefined;
     delete canvas.dataset.studioReady;
+    events.onLost?.();
   }
 
   const observer = new ResizeObserver(resize);
@@ -217,9 +249,19 @@ export function createTransitStudio(canvas: HTMLCanvasElement, schedule: StudioS
       active = visible;
       if (active) queueDraw();
     },
-    setSettings(value: StudioSettings | null, exploration = false) {
+    renderInspection(view: InspectionView, visible: boolean) {
+      inspection = view;
+      frame = inspectionDirection;
+      active = visible;
+      dirty = true;
+      if (active) queueDraw();
+      else {
+        cancelDraw?.();
+        cancelDraw = undefined;
+      }
+    },
+    setSettings(value: StudioSettings | null) {
       settings = value;
-      exploring = exploration;
       model.setEnamel(value ?? referenceEnamel);
       key.color.copy(value ? studioWhite(value.kelvin, whiteBalance) : keyColor);
       hemisphere.intensity = 0.77 * (value?.ambient ?? 1);

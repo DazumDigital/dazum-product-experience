@@ -1,6 +1,7 @@
 @import "tailwindcss";
 @import "./motion.css";
 @import "./cinematic.css";
+@import "./product-explorer.css";
 
 @theme inline {
   --font-sans: "Manrope Variable", Arial, sans-serif;

@@ -1,4 +1,4 @@
-import { referenceEnamel, studioDefaults, type StudioSettings } from "./studio-settings";
+import { referenceEnamel } from "./studio-settings";
 
 export const finishOptions = {
   olive: { label: "Verde militar", color: referenceEnamel.color },
@@ -7,40 +7,17 @@ export const finishOptions = {
 } as const;
 
 export const productHotspots = [
-  { id: "lid", label: "Tampa Flip Top", text: "A tampa pode ser movida pela articulação nesta vista conceitual." },
-  { id: "rim", label: "Anel metálico", text: "O anel marca a união entre a tampa e o corpo." },
-  { id: "body", label: "Corpo em aço inoxidável", text: "A estrutura de 473 ml usa isolamento a vácuo entre as paredes." },
+  { id: "lid", short: "Tampa", label: "Tampa Flip Top", text: "A tampa pode ser movida pela articulação nesta vista conceitual." },
+  { id: "rim", short: "Anel", label: "Anel metálico", text: "O anel marca a união entre a tampa e o corpo." },
+  { id: "body", short: "Corpo", label: "Corpo em aço inoxidável", text: "A estrutura de 473 ml usa isolamento a vácuo entre as paredes." },
 ] as const;
 
-type Finish = keyof typeof finishOptions;
-export type ExploratoryPose = { yaw: number; lidOpen: boolean; finish: Finish };
+export type Finish = keyof typeof finishOptions;
+export type InspectionView = { yaw: number; zoom: number; rise: number; flip: number; color: string };
 
-let pose: ExploratoryPose | null = null;
-const listeners = new Set<() => void>();
+export const initialInspection: InspectionView = { yaw: 0, zoom: 1, rise: 0, flip: 0, color: finishOptions.olive.color };
+export const inspectionZoom = { min: 0.82, max: 1.35, step: 0.01 };
 
-export function readExploration() { return pose; }
-export function readServerExploration() { return null; }
-
-export function setExploration(value: ExploratoryPose | null) {
-  if (pose === value) return;
-  pose = value;
-  for (const listener of listeners) listener();
-}
-
-export function subscribeExploration(listener: () => void) {
-  listeners.add(listener);
-  return () => { listeners.delete(listener); };
-}
-
-export function studioFromExploration(value: ExploratoryPose): StudioSettings {
-  return {
-    ...studioDefaults,
-    rotateY: value.yaw,
-    color: finishOptions[value.finish].color,
-    lift: 0,
-    cut: 0,
-    warm: 0,
-    cold: 0,
-    flip: value.lidOpen ? 105 : 0,
-  };
+export function wrapAngle(yaw: number) {
+  return ((yaw % 360) + 360) % 360;
 }

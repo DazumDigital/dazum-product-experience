@@ -5,7 +5,6 @@ import { insideLegend, transitChapters } from "@/lib/transit-chapters";
 import { CinematicScroller } from "./cinematic-scroller";
 import { InsideVisual } from "./inside-visual";
 import { ProductAssembly } from "./product-assembly";
-import { ProductExplorer } from "./webgl/product-explorer";
 
 export function CinematicExperience({ insideSequence, insideAsset }: { insideSequence?: FrameSequence; insideAsset?: ReactNode }) {
   return (
@@ -21,10 +20,7 @@ export function CinematicExperience({ insideSequence, insideAsset }: { insideSeq
           <div className="cinematic-reticle" aria-hidden="true"><i /><i /></div>
           <ProductAssembly />
           <InsideVisual asset={insideAsset} />
-          {!insideSequence && !insideAsset && <>
-            <canvas className="cinematic-webgl" data-transit-studio aria-hidden="true" />
-            <ProductExplorer />
-          </>}
+          {!insideSequence && !insideAsset && <canvas className="cinematic-webgl" data-transit-studio aria-hidden="true" />}
           <div className="cinematic-reflection" aria-hidden="true" />
         </div>
         <ol className="cinematic-copy px-gutter" aria-label="Capítulos 02 a 06">
@@ -46,6 +42,7 @@ export function CinematicExperience({ insideSequence, insideAsset }: { insideSeq
                 </div>
               )}
               {"note" in chapter && <p className="chapter-note" data-film-detail>{chapter.note}</p>}
+              {chapter.id === "reconstrucao" && <a className="cinematic-explore-link" href="#exploracao-360">Explorar em 3D <span aria-hidden="true">↓</span></a>}
             </li>
           ))}
         </ol>
