@@ -73,7 +73,7 @@ export function activateCinematic(scene: HTMLElement, insideSequence?: FrameSequ
         start: "top top",
         end: () => `+=${Math.round(scene.clientHeight * (mobile.matches ? 4.15 : 4.7))}`,
         pin: true,
-        scrub: mobile.matches ? 0.18 : 0.21,
+        scrub: mobile.matches ? 0.17 : 0.19,
         refreshPriority: -1,
         invalidateOnRefresh: true,
         onToggle: () => callbacks.onToggle?.(),

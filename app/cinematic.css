@@ -64,7 +64,7 @@
 }
 .cinematic-art::before {
   background: radial-gradient(ellipse at var(--art-center) 49%, #72533b, #29231b 49%, #141912 77%);
-  opacity: var(--warm);
+  opacity: clamp(0, var(--warm) / max(0.001, 1 - var(--cold)), 1);
 }
 .cinematic-art::after {
   background: radial-gradient(ellipse at var(--art-center) 49%, #375c62, #263d3d 41%, #161e1b 76%);
@@ -135,8 +135,14 @@
   transition: --studio-ready-blend 210ms cubic-bezier(0.2, 0.65, 0.3, 1);
 }
 
-.cinematic-art { --studio-blend: calc(var(--studio-ready-blend) * var(--model-mix, 0)); }
-.cinematic-scene[data-film-active] .cinematic-assembly { opacity: calc((1 - var(--interior)) * (1 - var(--studio-blend) * var(--studio-blend))); }
+.cinematic-art {
+  --studio-blend: calc(var(--studio-ready-blend) * var(--model-mix, 0));
+  --studio-edge: calc(var(--studio-blend) * 124% - 12%);
+}
+.cinematic-scene[data-film-active] .cinematic-assembly {
+  opacity: calc(1 - var(--interior));
+  mask-image: linear-gradient(transparent calc(var(--studio-edge) - 6%), black calc(var(--studio-edge) + 6%));
+}
 .cinematic-scene[data-film-active] .cinematic-assembly::before {
   position: absolute;
   content: "";
@@ -154,7 +160,7 @@
   translate: -50% -50%;
   width: calc(var(--art-size) * 1.12);
   height: calc(var(--art-size) * 1.12);
-  opacity: var(--studio-blend);
+  mask-image: linear-gradient(black calc(var(--studio-edge) - 6%), transparent calc(var(--studio-edge) + 6%));
   pointer-events: none;
 }
 .cinematic-product-motion {
@@ -162,7 +168,7 @@
   inset: 0;
   transform: translate(calc(var(--camera) * -3%), calc(var(--camera) * 12% + var(--closing) * 7%)) scale(calc(1 + var(--camera) * 0.29 - var(--closing) * 0.10));
 }
-.cinematic-product-motion:has(~ [data-detail-ready]) { opacity: calc(1 - var(--macro)); }
+.cinematic-product-motion:has(~ [data-detail-ready]) { opacity: max(0, 1 - var(--macro) * 1.55); }
 .cinematic-photo, .cinematic-detail { position: absolute; inset: 0; }
 .cinematic-photo img, .cinematic-detail img { display: block; width: 100%; height: auto; }
 .cinematic-body {
@@ -180,7 +186,7 @@
   transform: translate(calc(9% + var(--detail-camera) * 2%), calc(14% + var(--detail-camera) * 5%)) rotate(calc(-8deg - var(--detail-camera) * 4deg)) scale(calc(1.04 + var(--detail-camera) * 0.21));
 }
 .cinematic-scene[data-film-active] .cinematic-detail { display: block; }
-.cinematic-scene[data-film-active] [data-detail-ready] { opacity: var(--macro); }
+.cinematic-scene[data-film-active] [data-detail-ready] { opacity: max(0, (var(--macro) - 0.21) / 0.79); }
 .cinematic-image-missing {
   position: absolute;
   top: 50%;

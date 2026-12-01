@@ -43,7 +43,7 @@ export function useHeroMotion(
             pin: true,
             start: "top top",
             end: () => `+=${Math.round(scene.clientHeight * (mobile ? 1.55 : 2.1))}`,
-            scrub: 0.22,
+            scrub: mobile ? 0.16 : 0.19,
             invalidateOnRefresh: true,
           },
         });
@@ -55,8 +55,9 @@ export function useHeroMotion(
           .to("[data-intro]", { opacity: 0, duration: 0.15 }, 0.01)
           .to("[data-scroll-guide]", { opacity: 0, duration: 0.1 }, 0)
           .to("[data-immersion]", { opacity: 1, duration: 0.09 }, 0.29)
-          .to("[data-stage-photos]", { "--angle": 1, duration: 0.115 }, 0.35)
-          .to("[data-stage-photos]", { "--close": 1, duration: 0.125 }, 0.62)
+          .to("[data-stage-photos]", { "--angle": 1, duration: 0.118, ease: "sine.inOut" }, 0.35)
+          .to("[data-stage-photos]", { "--close-travel": 1, duration: 0.2, ease: "sine.inOut" }, 0.62)
+          .to("[data-stage-photos]", { "--close": 1, duration: 0.096, ease: "sine.inOut" }, 0.616)
           .to("[data-immersion]", { opacity: 0, duration: 0.09 }, 0.91)
           .to("[data-stage]", { "--exit": 1, duration: 0.12 }, 0.88)
           .to("[data-scroll-progress]", { scaleX: 1, duration: 1 }, 0);
@@ -66,7 +67,7 @@ export function useHeroMotion(
           const progress = scrub.progress();
           scene.classList.toggle("is-immersed", progress >= 0.25);
           player?.seek((progress - IMMERSION_START) / (IMMERSION_END - IMMERSION_START), progress >= IMMERSION_START);
-          if (caption) caption.dataset.current = progress < 0.41 ? "frente" : progress < 0.69 ? "perfil" : "tampa";
+          if (caption) caption.dataset.current = progress < 0.41 ? "frente" : progress < 0.666 ? "perfil" : "tampa";
         };
         scrub.eventCallback("onUpdate", syncProgress);
         syncProgress();

@@ -38,18 +38,20 @@ export function ProductHero({ product, sequence }: ProductHeroProps) {
           <div className="stage-shadow" aria-hidden="true" />
           <div className="stage-photos" data-stage-photos>
             {product.photos.map((photo, index) => (
-              <div className="stage-shot" key={photo.id} data-view={photo.id} data-status={status[photo.id]}>
-                <Image
-                  src={photo.src}
-                  alt={photo.alt}
-                  width={1200}
-                  height={1200}
-                  unoptimized
-                  loading={index === 0 ? "eager" : "lazy"}
-                  fetchPriority={index === 0 ? "high" : "low"}
-                  onLoad={() => setStatus((previous) => ({ ...previous, [photo.id]: "ready" }))}
-                  onError={() => setStatus((previous) => ({ ...previous, [photo.id]: "failed" }))}
-                />
+              <div className="stage-frame" key={photo.id} data-frame={photo.id}>
+                <div className="stage-shot" data-view={photo.id} data-status={status[photo.id]}>
+                  <Image
+                    src={photo.src}
+                    alt={photo.alt}
+                    width={1200}
+                    height={1200}
+                    unoptimized
+                    loading={index === 0 ? "eager" : "lazy"}
+                    fetchPriority={index === 0 ? "high" : "low"}
+                    onLoad={() => setStatus((previous) => ({ ...previous, [photo.id]: "ready" }))}
+                    onError={() => setStatus((previous) => ({ ...previous, [photo.id]: "failed" }))}
+                  />
+                </div>
               </div>
             ))}
             {availablePhotos.length === 0 && (

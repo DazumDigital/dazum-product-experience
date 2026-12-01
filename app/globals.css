@@ -206,14 +206,28 @@ body {
 .stage-photos {
   --angle: 0;
   --close: 0;
+  --close-travel: 0;
   --angle-ready: 0;
   --close-ready: 0;
+  --profile-travel: 0;
+  --lid-edge: calc(var(--close-ready) * 124% - 12%);
   position: absolute;
   inset: 0;
 }
 
 .stage-photos:has([data-view="perfil"][data-status="ready"]) { --angle-ready: var(--angle); }
-.stage-photos:has([data-view="tampa"][data-status="ready"]) { --close-ready: var(--close); }
+.stage-photos:has([data-view="tampa"][data-status="ready"]) {
+  --close-ready: var(--close);
+  --profile-travel: var(--close-ready);
+}
+
+.stage-frame { position: absolute; inset: 0; }
+.stage-photos:has([data-view="tampa"][data-status="ready"]) .stage-frame:not([data-frame="tampa"]) {
+  mask-image: linear-gradient(transparent calc(var(--lid-edge) - 6%), black calc(var(--lid-edge) + 6%));
+}
+.stage-photos:has([data-view="frente"]:not([data-status="failed"]), [data-view="perfil"][data-status="ready"]) [data-frame="tampa"] {
+  mask-image: linear-gradient(black calc(var(--lid-edge) - 6%), transparent calc(var(--lid-edge) + 6%));
+}
 
 .stage-shot {
   position: absolute;
@@ -230,8 +244,9 @@ body {
 .stage-shot img { width: 100%; height: auto; }
 
 /* These percentage paths mask the white backdrop in the supplied photographs. */
-[data-view="frente"]:not([data-status="failed"]) {
-  opacity: calc((1 - var(--angle-ready)) * (1 - var(--close-ready)));
+.stage-photos [data-view="frente"]:not([data-status="failed"]) {
+  opacity: calc(1 - var(--angle-ready));
+  rotate: calc(-10deg * var(--angle-ready));
 }
 
 [data-view="frente"] img, .cinematic-photo:not(.cinematic-alternate) img {
@@ -239,8 +254,9 @@ body {
 }
 
 [data-view="perfil"][data-status="ready"] {
-  opacity: calc(var(--angle) * (1 - var(--close-ready)));
-  rotate: -13deg;
+  opacity: var(--angle);
+  rotate: calc(-1deg - 12deg * var(--angle));
+  transform: translate(calc(var(--profile-travel) * 2.5%), calc(var(--profile-travel) * 11%)) scale(calc(1 + var(--profile-travel) * 0.26));
 }
 
 [data-view="perfil"] img {
@@ -251,8 +267,9 @@ body {
   top: 68%;
   left: 58%;
   width: min(110svh, 90vw);
-  opacity: var(--close);
-  rotate: 10deg;
+  opacity: 1;
+  rotate: calc(-4deg + 14deg * var(--close-travel));
+  transform: translate(calc((1 - var(--close-travel)) * -17%), calc((1 - var(--close-travel)) * -36%)) scale(calc(0.42 + var(--close-travel) * 0.58));
 }
 
 [data-view="tampa"] img {
@@ -260,13 +277,14 @@ body {
 }
 
 .stage-photos:has([data-view="frente"][data-status="failed"]) {
-  [data-view="perfil"][data-status="ready"] { opacity: calc(1 - var(--close-ready)); }
+  [data-view="perfil"][data-status="ready"] { opacity: 1; }
   &:not(:has([data-view="perfil"][data-status="ready"])) [data-view="tampa"][data-status="ready"] {
     top: var(--stage-center);
     left: 50%;
     width: min(62svh, 63vw);
     opacity: 1;
     rotate: 0deg;
+    transform: none;
   }
 }
 
