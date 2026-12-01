@@ -18,9 +18,11 @@ export function CinematicExperience({ insideSequence, insideAsset }: { insideSeq
         <div className="cinematic-art" data-micro-surface>
           <div className="cinematic-grid" aria-hidden="true" />
           <div className="cinematic-reticle" aria-hidden="true"><i /><i /></div>
-          <ProductAssembly />
-          <InsideVisual asset={insideAsset} />
-          {!insideSequence && !insideAsset && <canvas className="cinematic-webgl" data-transit-studio aria-hidden="true" />}
+          <div className="cinematic-representations">
+            <ProductAssembly />
+            <InsideVisual asset={insideAsset} />
+            {!insideSequence && !insideAsset && <canvas className="cinematic-webgl" data-transit-studio aria-hidden="true" />}
+          </div>
           <div className="cinematic-reflection" aria-hidden="true" />
         </div>
         <ol className="cinematic-copy px-gutter" aria-label="Capítulos 02 a 06">

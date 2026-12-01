@@ -29,15 +29,15 @@ export function createTransitAtmosphere() {
         float phase = fract(seed + playhead * (type < 0.5 ? 1.15 : 0.48));
         if (type < 0.5) {
           offset.x += sin(phase * 5.4 + seed * 8.0) * (0.045 + phase * 0.16);
-          offset.y = 0.52 + phase * 1.22;
+          offset.y = 0.84 + phase * 1.27;
           offset.z *= 1.0 + phase * 0.65;
-          strength = warmth * sin(phase * 3.14159) * 0.13;
+          strength = warmth * sin(phase * 3.14159) * 0.16;
         } else if (type < 1.5) {
           offset.x += (seed - 0.5) * phase * 0.18;
-          offset.y -= phase * (0.16 + seed * 0.26);
+          offset.y -= phase * (0.22 + seed * 0.29);
           strength = frost * (0.29 + seed * 0.33);
         } else {
-          strength = frost * (0.14 + seed * 0.31);
+          strength = frost * (0.18 + seed * 0.33);
         }
         vec4 eye = modelViewMatrix * vec4(offset, 1.0);
         gl_Position = projectionMatrix * eye;

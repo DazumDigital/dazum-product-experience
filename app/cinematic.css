@@ -108,6 +108,9 @@
 .cinematic-reticle i + i { width: 73%; border-color: #cbd7bb30; border-style: dashed; }
 .cinematic-reticle::after { grid-area: 1 / 1; width: calc(100% + 2rem); height: 1px; content: ""; background: linear-gradient(90deg, #d7e2cb69 0 10px, transparent 0 calc(100% - 10px), #d7e2cb69 0); }
 
+.cinematic-representations { display: contents; }
+.cinematic-scene[data-film-active] .cinematic-representations { display: block; position: absolute; inset: 0; isolation: isolate; }
+
 .cinematic-assembly, .inside-visual {
   position: relative;
   aspect-ratio: 1;
@@ -141,7 +144,7 @@
 }
 .cinematic-scene[data-film-active] .cinematic-assembly {
   opacity: calc(1 - var(--interior));
-  mask-image: linear-gradient(transparent calc(var(--studio-edge) - 6%), black calc(var(--studio-edge) + 6%));
+  mask-image: linear-gradient(transparent calc(var(--studio-edge) - 9%), #0003 calc(var(--studio-edge) - 4%), #000c calc(var(--studio-edge) + 4%), black calc(var(--studio-edge) + 9%));
 }
 .cinematic-scene[data-film-active] .cinematic-assembly::before {
   position: absolute;
@@ -160,7 +163,8 @@
   translate: -50% -50%;
   width: calc(var(--art-size) * 1.12);
   height: calc(var(--art-size) * 1.12);
-  mask-image: linear-gradient(black calc(var(--studio-edge) - 6%), transparent calc(var(--studio-edge) + 6%));
+  mix-blend-mode: plus-lighter;
+  mask-image: linear-gradient(black calc(var(--studio-edge) - 9%), #000c calc(var(--studio-edge) - 4%), #0003 calc(var(--studio-edge) + 4%), transparent calc(var(--studio-edge) + 9%));
   pointer-events: none;
 }
 .cinematic-product-motion {

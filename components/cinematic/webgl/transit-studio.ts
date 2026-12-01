@@ -67,6 +67,7 @@ export function createTransitStudio(canvas: HTMLCanvasElement, schedule: StudioS
   const whiteBalance = new THREE.Color();
   const amber = new THREE.Color(0xffad6f);
   const ice = new THREE.Color(0x9ce1f5);
+  const thermalTint = new THREE.Color();
   let frame: FilmDirection | undefined;
   let progress = 0;
   let width = 0;
@@ -142,13 +143,14 @@ export function createTransitStudio(canvas: HTMLCanvasElement, schedule: StudioS
       model.product.rotateY(radians(settings.rotateY));
       model.product.rotateZ(radians(settings.rotateZ));
     }
-    const opening = dive * (1 - transition(progress, 0.444, 0.54));
-    const angle = 0.035 + lift * 0.21 - dive * 0.15 + radians(settings?.orbit ?? 0);
-    const distance = (inspection ? 8.1 : 7.2) - dive * 0.72 - opening * 1.12 + closing * 0.57 + (settings?.dolly ?? 0);
+    const opening = dive * (1 - transition(progress, 0.487, 0.607));
+    const thermalArc = interior * transition(progress, 0.601, 0.802) * (1 - transition(progress, 0.819, 0.953));
+    const angle = 0.035 + lift * 0.21 + dive * interior * 0.26 - thermalArc * 0.34 + radians(settings?.orbit ?? 0);
+    const distance = (inspection ? 8.1 : 7.2) - dive * 0.72 - opening * 0.69 - thermalArc * 0.17 + closing * 0.57 + (settings?.dolly ?? 0);
     const rise = inspection?.rise ?? 0;
     camera.position.set(
       Math.sin(angle) * distance + (settings?.cameraX ?? 0),
-      (inspection ? 1.92 : 0.33) + rise + lift * 0.78 + opening * 1.18 + dive * 0.17 + (settings?.cameraY ?? 0),
+      (inspection ? 1.92 : 0.33) + rise + lift * 0.78 + opening * 1.38 + dive * 0.17 + thermalArc * 0.36 + (settings?.cameraY ?? 0),
       Math.cos(angle) * distance + (settings?.cameraZ ?? 0),
     );
     const fov = 32 + dive * 6 - opening * 3 + (settings?.fov ?? 0);
@@ -158,19 +160,24 @@ export function createTransitStudio(canvas: HTMLCanvasElement, schedule: StudioS
       camera.zoom = zoom;
       camera.updateProjectionMatrix();
     }
-    camera.lookAt(settings?.targetX ?? 0, (inspection?.target ?? 0) + rise * 0.16 + lift * 0.25 + opening * 0.57 + closing * 0.23 + (settings?.targetY ?? 0), settings?.targetZ ?? 0);
+    const targetHeight = (inspection?.target ?? 0) + rise * 0.16 + lift * 0.25 + opening * 0.35 + closing * 0.23;
+    camera.lookAt(settings?.targetX ?? 0, targetHeight + (settings?.targetY ?? 0), settings?.targetZ ?? 0);
     if (settings) {
       camera.rotateX(radians(settings.pitch));
       camera.rotateY(radians(settings.yaw));
       camera.rotateZ(radians(settings.roll));
     }
-    insideLight.intensity = interior * (1.05 + warm * 2.35 + cold * 3.25);
-    insideLight.color.copy(neutral).lerp(amber, warm).lerp(ice, cold);
-    rim.color.copy(neutral).lerp(amber, warm * 0.74).lerp(ice, cold * 0.88);
+    const thermalWeight = Math.min(1, warm + cold);
+    const coldShare = cold / (warm + cold || 1);
+    thermalTint.copy(amber).lerp(ice, coldShare);
+    insideLight.position.set(-0.1 + thermalArc * 0.38, 0.94 - opening * 0.37 + cold * 0.13, 0.32 - cold * 0.16);
+    insideLight.intensity = interior * (1.12 + warm * 2.52 + cold * 2.83);
+    insideLight.color.copy(neutral).lerp(thermalTint, thermalWeight);
+    rim.color.copy(neutral).lerp(thermalTint, thermalWeight * (0.74 + coldShare * 0.14));
     key.intensity = (2.4 - interior * 0.62) * (settings?.key ?? 1);
     fill.intensity = (inspection ? 1.27 : 1.05) * (settings?.fill ?? 1);
     rim.intensity = 2.7 * (settings?.rim ?? 1);
-    atmosphere.update(progress, warm * interior, cold * interior, renderer.getPixelRatio());
+    atmosphere.update((progress - 0.54) / 0.41, warm * interior, cold * interior, renderer.getPixelRatio());
     if (renderer.shadowMap.enabled) {
       if (inspection) {
         if (started - lastShadowAt > 48 && (Math.abs(inspection.yaw - shadowYaw) > 3.5 || Math.abs(flip - shadowFlip) > 2)) {

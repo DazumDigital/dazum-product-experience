@@ -212,6 +212,7 @@ body {
   --profile-travel: 0;
   --lid-edge: calc(var(--close-ready) * 124% - 12%);
   position: absolute;
+  isolation: isolate;
   inset: 0;
 }
 
@@ -222,6 +223,7 @@ body {
 }
 
 .stage-frame { position: absolute; inset: 0; }
+.stage-frame[data-frame="tampa"] { mix-blend-mode: plus-lighter; }
 .stage-photos:has([data-view="tampa"][data-status="ready"]) .stage-frame:not([data-frame="tampa"]) {
   mask-image: linear-gradient(transparent calc(var(--lid-edge) - 6%), black calc(var(--lid-edge) + 6%));
 }
@@ -268,8 +270,8 @@ body {
   left: 58%;
   width: min(110svh, 90vw);
   opacity: 1;
-  rotate: calc(-4deg + 14deg * var(--close-travel));
-  transform: translate(calc((1 - var(--close-travel)) * -17%), calc((1 - var(--close-travel)) * -36%)) scale(calc(0.42 + var(--close-travel) * 0.58));
+  rotate: calc(-12deg + 22deg * var(--close-travel));
+  transform: translate(calc((1 - var(--close-travel)) * -7%), calc((1 - var(--close-travel)) * -32%)) scale(calc(0.27 + var(--close-travel) * 0.73));
 }
 
 [data-view="tampa"] img {

@@ -28,12 +28,37 @@ function finishTexture() {
   return texture;
 }
 
+function brushedSteelTexture() {
+  const width = 32;
+  const height = 128;
+  const values = new Uint8Array(width * height * 4);
+  for (let y = 0; y < height; y++) {
+    const track = 184 + ((y * 73 + (y >> 2) * 31) % 29);
+    for (let x = 0; x < width; x++) {
+      const value = track + ((x * 7 + y) % 13);
+      values.set([value, value, value, 255], (y * width + x) * 4);
+    }
+  }
+  const texture = new THREE.DataTexture(values, width, height);
+  texture.wrapS = texture.wrapT = THREE.RepeatWrapping;
+  texture.repeat.set(1, 4);
+  texture.minFilter = THREE.LinearMipmapLinearFilter;
+  texture.magFilter = THREE.LinearFilter;
+  texture.generateMipmaps = true;
+  texture.needsUpdate = true;
+  return texture;
+}
+
 export function createTransitModel() {
   const product = new THREE.Group();
   const lid = new THREE.Group();
   const surface = finishTexture();
+  const brush = brushedSteelTexture();
   const enamel = new THREE.MeshStandardMaterial({ ...referenceEnamel, bumpMap: surface, bumpScale: 0.0055 });
   const steel = new THREE.MeshStandardMaterial({ color: 0xc4c8c5, roughness: 0.23, metalness: 0.93, side: THREE.DoubleSide });
+  const linerSteel = new THREE.MeshStandardMaterial({
+    color: 0xbfc8c8, roughness: 0.45, roughnessMap: brush, metalness: 0.96, side: THREE.DoubleSide, vertexColors: true,
+  });
   const cap = new THREE.MeshStandardMaterial({ color: 0x626f52, roughness: 0.60, metalness: 0.04 });
   const capTint = new THREE.Color().setRGB(cap.color.r / enamel.color.r, cap.color.g / enamel.color.g, cap.color.b / enamel.color.b);
   const dark = new THREE.MeshStandardMaterial({ color: 0x202520, roughness: 0.54, metalness: 0.05 });
@@ -55,7 +80,20 @@ export function createTransitModel() {
   jacket.add(lathe(exterior, enamel, back), lathe(band, steel, back), lathe(foot, dark, back));
   removableFront.add(lathe(exterior, enamel.clone(), front), lathe(band, steel.clone(), front), lathe(foot, dark.clone(), front));
 
-  const liner = lathe([[0, -1.454], [0.34, -1.454], [0.374, -1.42], [0.389, -1.35], [0.399, rim - 0.017]], steel, back);
+  const liner = lathe([
+    [0, -1.454], [0.23, -1.454], [0.305, -1.443], [0.35, -1.418], [0.373, -1.382], [0.385, -1.326],
+    [0.391, -0.85], [0.399, 1.28], [0.407, 1.37], [0.412, 1.401], [0.408, 1.417],
+  ], linerSteel, back);
+  const linerVertices = liner.geometry.getAttribute("position");
+  const linerUv = liner.geometry.getAttribute("uv");
+  const linerShading = new Float32Array(linerVertices.count * 3);
+  for (let index = 0; index < linerVertices.count; index++) {
+    const height = linerVertices.getY(index);
+    const shade = 0.63 + 0.37 * THREE.MathUtils.smoothstep(height, -1.45, -0.57);
+    linerUv.setY(index, (height + 1.454) / 2.871);
+    linerShading.fill(shade, index * 3, index * 3 + 3);
+  }
+  liner.geometry.setAttribute("color", new THREE.BufferAttribute(linerShading, 3));
   const outerLining = lathe([[0.45, -1.49], [0.451, rim - 0.025]], crossSection, back);
   const cut = new THREE.Group();
   cut.add(outerLining);
@@ -162,6 +200,7 @@ export function createTransitModel() {
       });
       for (const material of materials) material.dispose();
       surface.dispose();
+      brush.dispose();
       logoMaterial.map?.dispose();
     },
   };
