@@ -1,4 +1,4 @@
-export const referenceEnamel = { color: "#47543b", roughness: 0.64, metalness: 0.13 };
+export const referenceEnamel = { color: "#47543b", roughness: 0.55, metalness: 0.08 };
 
 export const studioDefaults = {
   cameraX: 0, cameraY: 0, cameraZ: 0, pitch: 0, yaw: 0, roll: 0,

@@ -14,8 +14,10 @@ const front = [-opening, opening * 2] as const;
 function finishTexture() {
   const size = 64;
   const values = new Uint8Array(size * size * 4);
+  let seed = 143;
   for (let index = 0; index < size * size; index++) {
-    const value = 116 + ((index * 53 ^ index * 17) & 31);
+    seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+    const value = 114 + (seed >>> 27);
     values.set([value, value, value, 255], index * 4);
   }
   const texture = new THREE.DataTexture(values, size, size);
@@ -54,8 +56,8 @@ export function createTransitModel() {
   const lid = new THREE.Group();
   const surface = finishTexture();
   const brush = brushedSteelTexture();
-  const enamel = new THREE.MeshStandardMaterial({ ...referenceEnamel, bumpMap: surface, bumpScale: 0.0055 });
-  const steel = new THREE.MeshStandardMaterial({ color: 0xc4c8c5, roughness: 0.23, metalness: 0.93, side: THREE.DoubleSide });
+  const enamel = new THREE.MeshStandardMaterial({ ...referenceEnamel, bumpMap: surface, bumpScale: 0.004 });
+  const steel = new THREE.MeshStandardMaterial({ color: 0xc7cdcc, roughness: 0.24, metalness: 0.93, side: THREE.DoubleSide });
   const linerSteel = new THREE.MeshStandardMaterial({
     color: 0xbfc8c8, roughness: 0.45, roughnessMap: brush, metalness: 0.96, side: THREE.DoubleSide, vertexColors: true,
   });
@@ -72,9 +74,15 @@ export function createTransitModel() {
     return mesh;
   };
 
-  const exterior = [[0.442, base + 0.02], [0.465, base + 0.035], [0.478, base + 0.097], [bodyRadius, rim - 0.065]];
-  const band = [[bodyRadius, rim - 0.065], [0.482, rim - 0.054], [0.482, rim - 0.013], [0.473, rim], [0.412, rim]];
-  const foot = [[0, base], [0.43, base], [0.451, base + 0.014], [0.466, base + 0.035]];
+  const exterior = [
+    [0.424, base + 0.025], [0.443, base + 0.048], [0.454, base + 0.105],
+    [0.461, -0.58], [0.472, 0.62], [bodyRadius, rim - 0.065],
+  ];
+  const band = [
+    [bodyRadius, rim - 0.065], [0.482, rim - 0.059], [0.483, rim - 0.05],
+    [0.483, rim - 0.014], [0.479, rim - 0.005], [0.471, rim], [0.412, rim],
+  ];
+  const foot = [[0, base], [0.41, base], [0.432, base + 0.012], [0.443, base + 0.044]];
   const jacket = new THREE.Group();
   const removableFront = new THREE.Group();
   jacket.add(lathe(exterior, enamel, back), lathe(band, steel, back), lathe(foot, dark, back));
@@ -112,21 +120,55 @@ export function createTransitModel() {
     [0.462, 0], [0.477, 0.012], [0.477, 0.124], [0.462, 0.150], [0.423, 0.170],
     [0.388, 0.174], [0.367, 0.154], [0.342, 0.091], [0, 0.088],
   ], cap));
+
+  // Visible recess and tab shapes follow the top view of the physical cap.
+  const capTop = new THREE.Shape();
+  capTop.absarc(0, 0, 0.379, 0, Math.PI * 2, false);
+  const drinkingRecess = new THREE.Path();
+  drinkingRecess.moveTo(-0.222, -0.285);
+  drinkingRecess.quadraticCurveTo(-0.27, -0.285, -0.27, -0.239);
+  drinkingRecess.lineTo(-0.27, 0.199);
+  drinkingRecess.quadraticCurveTo(-0.27, 0.245, -0.222, 0.245);
+  drinkingRecess.lineTo(0.222, 0.245);
+  drinkingRecess.quadraticCurveTo(0.27, 0.245, 0.27, 0.199);
+  drinkingRecess.lineTo(0.27, -0.239);
+  drinkingRecess.quadraticCurveTo(0.27, -0.285, 0.222, -0.285);
+  drinkingRecess.closePath();
+  capTop.holes.push(drinkingRecess);
+  const deck = new THREE.Mesh(new THREE.ExtrudeGeometry(capTop, {
+    depth: 0.032, bevelThickness: 0.005, bevelSize: 0.004, bevelSegments: 1, curveSegments: 12,
+  }), cap);
+  deck.rotation.x = -Math.PI / 2;
+  deck.position.y = 0.116;
+  deck.castShadow = deck.receiveShadow = true;
+
+  const tabOutline = new THREE.Shape();
+  tabOutline.moveTo(-0.239, -0.061);
+  tabOutline.quadraticCurveTo(0, -0.082, 0.239, -0.061);
+  tabOutline.lineTo(0.244, 0.045);
+  tabOutline.quadraticCurveTo(0.232, 0.152, 0.143, 0.163);
+  tabOutline.quadraticCurveTo(0, 0.181, -0.143, 0.163);
+  tabOutline.quadraticCurveTo(-0.232, 0.152, -0.244, 0.045);
+  tabOutline.closePath();
   const hinge = new THREE.Group();
-  hinge.position.set(0, 0.178, -0.271);
-  const flip = new THREE.Mesh(new RoundedBoxGeometry(0.54, 0.054, 0.262, 4, 0.026), dark);
-  flip.position.set(0, 0.027, 0.12);
+  hinge.position.set(0, 0.178, -0.37);
+  const flip = new THREE.Mesh(new THREE.ExtrudeGeometry(tabOutline, {
+    depth: 0.026, bevelThickness: 0.009, bevelSize: 0.008, bevelSegments: 2, curveSegments: 10,
+  }), dark);
+  flip.rotation.x = -Math.PI / 2;
+  flip.position.set(0, 0.01, 0.184);
   flip.castShadow = true;
-  const latch = new THREE.Mesh(new RoundedBoxGeometry(0.298, 0.066, 0.274, 3, 0.024), cap);
-  latch.position.set(0, 0.124, 0.087);
+  const latch = new THREE.Mesh(new RoundedBoxGeometry(0.421, 0.088, 0.294, 3, 0.022), cap);
+  latch.position.set(0, 0.137, -0.071);
   latch.castShadow = true;
   latch.receiveShadow = true;
+  const seal = lathe([[0.334, -0.007], [0.338, -0.039], [0.365, -0.042], [0.38, -0.025], [0.379, 0.002]], dark);
   hinge.add(flip);
-  lid.add(hinge, latch);
+  lid.add(deck, hinge, latch, seal);
   product.add(jacket, removableFront, liner, cut, lid);
 
   const logoMaterial = new THREE.MeshStandardMaterial({ transparent: true, opacity: 0, roughness: 0.7, depthWrite: false });
-  const logo = new THREE.Mesh(new THREE.CylinderGeometry(0.481, 0.481, 0.34, 28, 1, true, -0.61, 1.22), logoMaterial);
+  const logo = new THREE.Mesh(new THREE.CylinderGeometry(0.477, 0.473, 0.34, 28, 1, true, -0.61, 1.22), logoMaterial);
   logo.position.y = 0.786;
   removableFront.add(logo);
 
@@ -176,6 +218,7 @@ export function createTransitModel() {
       }
       logoMaterial.opacity = logoMaterial.map ? coverage : 0;
       lid.visible = interior < 0.96;
+      seal.visible = lift > 0.11 || interior > 0.1;
       lid.position.set(spread * 0.5, rim + lift * 0.61 + interior * 0.92, -lift * 0.043 - spread * 0.14);
       lid.rotation.set(lift * 0.28, lift * 0.13, lift * -0.074);
       hinge.rotation.x = -flipAngle;
