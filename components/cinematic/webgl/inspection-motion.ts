@@ -1,5 +1,5 @@
 import { gsap } from "gsap";
-import { initialInspection, wrapAngle, type InspectionView } from "./exploration-state";
+import { initialCamera, initialInspection, wrapAngle, type InspectionCamera, type InspectionView } from "./exploration-state";
 import { createTransitStudio } from "./transit-studio";
 import { nextStudioFrame } from "./studio-timing";
 
@@ -39,7 +39,7 @@ export function createInspection(canvas: HTMLCanvasElement, callbacks: {
   }
 
   function spin(_time: number, delta: number) {
-    view.yaw = goal.yaw = wrapAngle(view.yaw + Math.min(delta, 34) * 0.012);
+    view.yaw = goal.yaw = wrapAngle(view.yaw + Math.min(delta, 34) * 0.015);
     render();
     callbacks.onDraw(view);
   }
@@ -52,34 +52,36 @@ export function createInspection(canvas: HTMLCanvasElement, callbacks: {
     else gsap.ticker.remove(spin);
   }
 
-  function update(changes: Partial<InspectionView>, animate = false) {
+  function update(changes: Partial<InspectionView>, duration = 0) {
+    gsap.killTweensOf(view, Object.keys(changes).join(","));
     Object.assign(goal, changes);
-    if (visible && !reduced && animate && !unavailable) {
+    if (visible && !reduced && duration > 0 && !unavailable) {
       gsap.to(view, {
-        ...changes, duration: 0.29, ease: "power2.out", overwrite: "auto",
+        ...changes, duration, ease: "power2.out",
         onUpdate() { render(); callbacks.onDraw(view); },
       });
     } else {
-      gsap.killTweensOf(view, Object.keys(changes).join(","));
       Object.assign(view, changes);
       render();
       callbacks.onDraw(view);
     }
   }
 
-  function stopYaw() {
-    gsap.killTweensOf(view, "yaw");
-    goal.yaw = view.yaw;
-    return view.yaw;
+  function aim(camera: InspectionCamera, duration: number) {
+    const turn = wrapAngle(camera.yaw - view.yaw + 180) - 180;
+    update({ ...camera, yaw: view.yaw + turn }, duration);
   }
 
   return {
-    stopYaw,
     update,
-    reset() {
-      const turn = wrapAngle(-view.yaw + 180) - 180;
-      update({ yaw: view.yaw + turn, zoom: initialInspection.zoom, rise: initialInspection.rise }, true);
+    interruptCamera() {
+      gsap.killTweensOf(view, "yaw,zoom,rise,target");
+      const { yaw, zoom, rise, target } = view;
+      Object.assign(goal, { yaw, zoom, rise, target });
+      return yaw;
     },
+    focus(camera: InspectionCamera) { aim(camera, 0.46); },
+    reset() { aim(initialCamera, 0.32); },
     setVisible(value: boolean) {
       if (visible === value) return;
       visible = value;
@@ -93,7 +95,10 @@ export function createInspection(canvas: HTMLCanvasElement, callbacks: {
       syncSpin();
     },
     setAutomatic(value: boolean) {
-      if (value && !automatic) stopYaw();
+      if (value && !automatic) {
+        gsap.killTweensOf(view, "yaw");
+        goal.yaw = view.yaw;
+      }
       automatic = value;
       syncSpin();
     },

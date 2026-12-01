@@ -158,7 +158,7 @@ export function createTransitStudio(canvas: HTMLCanvasElement, schedule: StudioS
       camera.zoom = zoom;
       camera.updateProjectionMatrix();
     }
-    camera.lookAt(settings?.targetX ?? 0, rise * 0.16 + lift * 0.25 + opening * 0.57 + closing * 0.23 + (settings?.targetY ?? 0), settings?.targetZ ?? 0);
+    camera.lookAt(settings?.targetX ?? 0, (inspection?.target ?? 0) + rise * 0.16 + lift * 0.25 + opening * 0.57 + closing * 0.23 + (settings?.targetY ?? 0), settings?.targetZ ?? 0);
     if (settings) {
       camera.rotateX(radians(settings.pitch));
       camera.rotateY(radians(settings.yaw));

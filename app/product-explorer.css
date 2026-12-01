@@ -105,6 +105,7 @@
 .explorer-markers [aria-pressed="true"] span {
   background: var(--viewer-accent);
   color: #182116;
+  box-shadow: 0 0 0 3px #c8d5b644;
 }
 .explorer-instruction {
   margin-top: 0.75rem;

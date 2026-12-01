@@ -6,7 +6,7 @@ import { transit } from "@/lib/product";
 import { finishOptions, inspectionZoom, productHotspots, wrapAngle, type InspectionView } from "./exploration-state";
 import type { createInspection } from "./inspection-motion";
 
-type Point = (typeof productHotspots)[number]["id"];
+type Hotspot = (typeof productHotspots)[number];
 type Drag = { id: number; x: number; y: number; yaw: number; turning: boolean };
 
 function syncIndicator(input: HTMLInputElement | null, output: HTMLOutputElement | null, value: number, unit: string) {
@@ -29,7 +29,7 @@ export function ProductExplorer() {
   const [photoIndex, setPhotoIndex] = useState(0);
   const [reduced, setReduced] = useState(false);
   const [auto, setAuto] = useState(true);
-  const [hotspot, setHotspot] = useState<Point>("body");
+  const [hotspot, setHotspot] = useState<Hotspot["id"]>("body");
   const photo = transit.photos[photoIndex];
   const selected = productHotspots.find((point) => point.id === hotspot);
   const ready = status === "ready";
@@ -132,20 +132,22 @@ export function ProductExplorer() {
     if (autoWanted.current) automatic(false);
   }
 
-  function change(view: Partial<InspectionView>) {
+  function rotate(yaw: number) {
     pause();
-    inspection.current?.update(view);
+    inspection.current?.interruptCamera();
+    inspection.current?.update({ yaw });
   }
 
-  function selectPoint(point: Point) {
+  function selectPoint(point: Hotspot) {
     pause();
-    setHotspot(point);
+    setHotspot(point.id);
+    inspection.current?.focus(point.camera);
   }
 
   function beginDrag(event: PointerEvent<HTMLDivElement>) {
     if (!inspection.current || !ready || event.button !== 0 || !event.isPrimary) return;
     pause();
-    drag.current = { id: event.pointerId, x: event.clientX, y: event.clientY, yaw: inspection.current.stopYaw(), turning: false };
+    drag.current = { id: event.pointerId, x: event.clientX, y: event.clientY, yaw: inspection.current.interruptCamera(), turning: false };
   }
 
   function moveDrag(event: PointerEvent<HTMLDivElement>) {
@@ -191,7 +193,7 @@ export function ProductExplorer() {
             <div className="explorer-markers" role="group" aria-label="Pontos no modelo">
               {productHotspots.map((point) => (
                 <button key={point.id} data-product-marker={point.id} type="button" aria-label={point.label} aria-pressed={hotspot === point.id}
-                  onFocus={pause} onClick={() => selectPoint(point.id)}><span aria-hidden="true">+</span></button>
+                  onClick={() => selectPoint(point)}><span aria-hidden="true">+</span></button>
               ))}
             </div>
           </div>
@@ -206,14 +208,15 @@ export function ProductExplorer() {
             <legend className="sr-only">Vista do produto</legend>
             <label htmlFor="explorer-rotation">Rotação <output ref={angleLabel} htmlFor="explorer-rotation" aria-hidden="true">0°</output></label>
             <input id="explorer-rotation" ref={rotation} type="range" min={0} max={359} defaultValue={0}
-              onFocus={pause} onPointerDown={pause} onChange={(event) => change({ yaw: event.target.valueAsNumber })} />
+              onChange={(event) => rotate(event.target.valueAsNumber)} />
             <label htmlFor="explorer-zoom">Zoom <output ref={zoomLabel} htmlFor="explorer-zoom" aria-hidden="true">100%</output></label>
             <input id="explorer-zoom" ref={zoom} type="range" min={inspectionZoom.min * 100} max={inspectionZoom.max * 100}
-              step={inspectionZoom.step * 100} defaultValue={100} onFocus={pause} onPointerDown={pause}
-              onChange={(event) => change({ zoom: event.target.valueAsNumber / 100 })} />
+              step={inspectionZoom.step * 100} defaultValue={100}
+              onChange={(event) => inspection.current?.update({ zoom: event.target.valueAsNumber / 100 })} />
             <div className="explorer-actions">
-              <button type="button" onFocus={pause} onClick={() => {
+              <button type="button" onClick={() => {
                 pause();
+                setHotspot("body");
                 inspection.current?.reset();
               }}>Restaurar vista</button>
               {!reduced && <button type="button" className="explorer-auto" aria-pressed={auto} onClick={() => automatic(!autoWanted.current)}>
@@ -225,8 +228,8 @@ export function ProductExplorer() {
           <div className="explorer-details">
             <div className="explorer-actions" role="group" aria-label="Detalhes da garrafa">
               {productHotspots.map((point) => (
-                <button key={point.id} type="button" aria-pressed={hotspot === point.id} onFocus={pause}
-                  onClick={() => selectPoint(point.id)}>{point.short}</button>
+                <button key={point.id} type="button" aria-pressed={hotspot === point.id}
+                  onClick={() => selectPoint(point)}>{point.short}</button>
               ))}
             </div>
             <div aria-live="polite" className="explorer-detail-text"><strong>{selected?.label}</strong><p>{selected?.text}</p></div>
