@@ -7,10 +7,11 @@ import { finishOptions, inspectionZoom, productHotspots, wrapAngle, type Inspect
 import type { createInspection } from "./inspection-motion";
 
 type Hotspot = (typeof productHotspots)[number];
-type Drag = { id: number; x: number; y: number; yaw: number; turning: boolean };
+type Drag = { id: number; x: number; y: number; yaw: number; turning: boolean; lastX: number; lastTime: number; velocity: number };
+const DEGREES_PER_PIXEL = 0.52;
 
 function syncIndicator(input: HTMLInputElement | null, output: HTMLOutputElement | null, value: number, unit: string) {
-  if (input && input.valueAsNumber !== value) input.valueAsNumber = value;
+  if (input && input.valueAsNumber !== value) input.value = String(value);
   const label = `${value}${unit}`;
   if (output && output.textContent !== label) output.textContent = label;
 }
@@ -57,19 +58,26 @@ export function ProductExplorer() {
 
     function unavailable() {
       failed = true;
+      clearDrag();
       autoWanted.current = false;
       setAuto(false);
       setStatus("unavailable");
     }
 
-    function onDraw(view: InspectionView) {
+    function onDraw(view: InspectionView, requestedZoom: number) {
       syncIndicator(rotation.current, angleLabel.current, Math.floor(wrapAngle(view.yaw)), "°");
-      syncIndicator(zoom.current, zoomLabel.current, Math.round(view.zoom * 100), "%");
+      syncIndicator(zoom.current, zoomLabel.current, Math.round(requestedZoom * 100), "%");
     }
 
     const visible = () => inView && !document.hidden;
     function synchronize() {
       const active = visible();
+      const pointer = drag.current;
+      if (!active && pointer) {
+        drag.current = null;
+        delete element!.dataset.dragging;
+        if (element!.hasPointerCapture(pointer.id)) element!.releasePointerCapture(pointer.id);
+      }
       inspection.current?.setVisible(active);
       if (!active && cancelBoot) {
         cancelBoot();
@@ -89,6 +97,7 @@ export function ProductExplorer() {
           inspection.current = createInspection(surface!, {
             onDraw,
             onReady: () => setStatus("ready"),
+            onSuspend: () => setStatus("pending"),
             onUnavailable: unavailable,
           });
           if (!inspection.current) {
@@ -123,6 +132,7 @@ export function ProductExplorer() {
   }, []);
 
   function automatic(value: boolean) {
+    if (value) clearDrag();
     autoWanted.current = value;
     inspection.current?.setAutomatic(value);
     setAuto(value);
@@ -134,12 +144,13 @@ export function ProductExplorer() {
 
   function rotate(yaw: number) {
     pause();
-    inspection.current?.interruptCamera();
-    inspection.current?.update({ yaw });
+    clearDrag();
+    inspection.current?.setYaw(yaw);
   }
 
   function selectPoint(point: Hotspot) {
     pause();
+    clearDrag();
     setHotspot(point.id);
     inspection.current?.focus(point.camera);
   }
@@ -147,7 +158,8 @@ export function ProductExplorer() {
   function beginDrag(event: PointerEvent<HTMLDivElement>) {
     if (!inspection.current || !ready || event.button !== 0 || !event.isPrimary) return;
     pause();
-    drag.current = { id: event.pointerId, x: event.clientX, y: event.clientY, yaw: inspection.current.interruptCamera(), turning: false };
+    drag.current = { id: event.pointerId, x: event.clientX, y: event.clientY, yaw: inspection.current.interruptCamera(), turning: false,
+      lastX: event.clientX, lastTime: event.timeStamp, velocity: 0 };
   }
 
   function moveDrag(event: PointerEvent<HTMLDivElement>) {
@@ -156,19 +168,38 @@ export function ProductExplorer() {
     const dx = event.clientX - pointer.x;
     const dy = event.clientY - pointer.y;
     if (!pointer.turning) {
-      if (Math.abs(dx) < Math.max(6, event.pointerType === "touch" ? Math.abs(dy) : 0)) return;
+      if (Math.abs(dx) < (event.pointerType === "touch" ? Math.max(6, Math.abs(dy)) : 2)) return;
       pointer.turning = true;
       event.currentTarget.setPointerCapture(event.pointerId);
       event.currentTarget.dataset.dragging = "";
     }
-    inspection.current?.update({ yaw: pointer.yaw + dx * 0.78 });
+    const elapsed = event.timeStamp - pointer.lastTime;
+    if (elapsed > 0) {
+      pointer.velocity = elapsed < 80
+        ? pointer.velocity * 0.25 + (event.clientX - pointer.lastX) * DEGREES_PER_PIXEL / elapsed * 0.75
+        : 0;
+    }
+    pointer.lastX = event.clientX;
+    pointer.lastTime = event.timeStamp;
+    inspection.current?.setYaw(pointer.yaw + dx * DEGREES_PER_PIXEL);
+  }
+
+  function clearDrag() {
+    const pointer = drag.current;
+    const element = stage.current;
+    drag.current = null;
+    if (!pointer || !element) return;
+    delete element.dataset.dragging;
+    if (element.hasPointerCapture(pointer.id)) element.releasePointerCapture(pointer.id);
   }
 
   function endDrag(event: PointerEvent<HTMLDivElement>) {
-    if (drag.current?.id !== event.pointerId) return;
-    drag.current = null;
-    delete event.currentTarget.dataset.dragging;
-    if (event.currentTarget.hasPointerCapture(event.pointerId)) event.currentTarget.releasePointerCapture(event.pointerId);
+    const pointer = drag.current;
+    if (pointer?.id !== event.pointerId) return;
+    if (event.type === "pointerup" && pointer.turning && event.timeStamp - pointer.lastTime < 75) {
+      inspection.current?.releaseOrbit(pointer.velocity);
+    }
+    clearDrag();
   }
 
   return (
@@ -212,10 +243,11 @@ export function ProductExplorer() {
             <label htmlFor="explorer-zoom">Zoom <output ref={zoomLabel} htmlFor="explorer-zoom" aria-hidden="true">100%</output></label>
             <input id="explorer-zoom" ref={zoom} type="range" min={inspectionZoom.min * 100} max={inspectionZoom.max * 100}
               step={inspectionZoom.step * 100} defaultValue={100}
-              onChange={(event) => inspection.current?.update({ zoom: event.target.valueAsNumber / 100 })} />
+              onChange={(event) => inspection.current?.setZoom(event.target.valueAsNumber / 100)} />
             <div className="explorer-actions">
               <button type="button" onClick={() => {
                 pause();
+                clearDrag();
                 setHotspot("body");
                 inspection.current?.reset();
               }}>Restaurar vista</button>

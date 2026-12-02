@@ -42,6 +42,6 @@ export const transit = {
   photos: [
     { id: "frente", src: "/produto/frente.webp", alt: "Vista frontal da caneca verde com o logotipo Stanley", caption: "Vista frontal" },
     { id: "perfil", src: "/produto/perfil.webp", alt: "Vista em ângulo da caneca Stanley com a tampa fechada", caption: "Vista em ângulo" },
-    { id: "tampa", src: "/produto/tampa.webp", alt: "Detalhe da tampa Flip Top e do anel metálico", caption: "Tampa Flip Top" },
+    { id: "tampa", src: "/produto/tampa.webp", alt: "Detalhe da tampa Flip Top e do aro metálico", caption: "Tampa Flip Top" },
   ],
 } as const satisfies TechnicalProduct;

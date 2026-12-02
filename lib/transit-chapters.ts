@@ -17,7 +17,7 @@ export const transitChapters = [
     label: "Aproximação",
     title: "De perto.",
     split: "characters",
-    body: "O acabamento verde militar, o logotipo Stanley e o anel metálico em detalhe.",
+    body: "O acabamento verde militar, o logotipo Stanley e o aro metálico em detalhe.",
   },
   {
     id: "desmontagem",

@@ -12,7 +12,7 @@ export const productHotspots = [
     camera: { yaw: -18, zoom: 1.33, rise: 2.6, target: 0.66 },
   },
   {
-    id: "rim", short: "Anel", label: "Anel metálico", text: "O anel marca a união entre a tampa e o corpo.",
+    id: "rim", short: "Aro", label: "Aro metálico", text: "O aro marca a união entre a tampa e o corpo.",
     camera: { yaw: 24, zoom: 1.26, rise: 0.76, target: 0.58 },
   },
   {

@@ -8,7 +8,7 @@ import { prepareStudio } from "./studio-timing";
 import { createContactShadow, createTransitAtmosphere } from "./transit-atmosphere";
 
 export type StudioSchedule = (callback: () => void) => () => void;
-type StudioEvents = { onReady?: () => void; onLost?: () => void };
+type StudioEvents = { inspection?: boolean; onReady?: () => void; onLost?: () => void };
 const inspectionDirection = { ...sampleDirection(0), modelMix: 1 };
 
 function studioWhite(kelvin: number, color: THREE.Color) {
@@ -59,10 +59,13 @@ export function createTransitStudio(canvas: HTMLCanvasElement, schedule: StudioS
   floor.rotation.x = -Math.PI / 2;
   floor.position.y = -1.593;
   const model = createTransitModel();
-  const atmosphere = createTransitAtmosphere();
+  const atmosphere = events.inspection ? undefined : createTransitAtmosphere();
   const contact = createContactShadow();
-  model.product.add(atmosphere.particles);
-  scene.add(model.product, key, fill, rim, insideLight, hemisphere, floor, contact.shadow);
+  if (atmosphere) {
+    model.product.add(atmosphere.particles);
+    scene.add(insideLight);
+  }
+  scene.add(model.product, key, fill, rim, hemisphere, floor, contact.shadow);
 
   const neutral = new THREE.Color(0xe3eccd);
   const keyColor = new THREE.Color(0xf0f2dc);
@@ -94,6 +97,7 @@ export function createTransitStudio(canvas: HTMLCanvasElement, schedule: StudioS
   let quickDraws = 0;
   let lastResizeAt = 0;
   let lastDrawCost = 0;
+  let inspectionInterval = 0;
   const radians = THREE.MathUtils.degToRad;
   const markers = [
     { id: "lid", position: new THREE.Vector3(0.27, 1.63, 0.35), xOffset: -11, yOffset: -16 },
@@ -104,17 +108,26 @@ export function createTransitStudio(canvas: HTMLCanvasElement, schedule: StudioS
 
   function fitBuffer() {
     const ratio = Math.min(devicePixelRatio || 1, 1.25, (software ? 470 : 960) / Math.max(width, height));
-    renderer.setPixelRatio(ratio * quality);
-    renderer.setSize(width, height, false);
+    if (events.inspection) renderer.setDrawingBufferSize(width, height, ratio * quality);
+    else {
+      renderer.setPixelRatio(ratio * quality);
+      renderer.setSize(width, height, false);
+    }
     camera.aspect = width / height;
     camera.updateProjectionMatrix();
   }
 
   function adaptResolution(time: number) {
-    slowDraws = lastDrawCost > 22 ? slowDraws + 1 : 0;
-    quickDraws = lastDrawCost > 0 && lastDrawCost < 10 ? quickDraws + 1 : 0;
+    if (events.inspection) {
+      if (inspectionInterval <= 0 || inspectionInterval >= 90) return;
+      slowDraws = inspectionInterval > 22 || lastDrawCost > 22 ? slowDraws + 1 : Math.max(0, slowDraws - 1);
+      quickDraws = inspectionInterval < 19 && lastDrawCost < 10 ? quickDraws + 1 : 0;
+    } else {
+      slowDraws = lastDrawCost > 22 ? slowDraws + 1 : 0;
+      quickDraws = lastDrawCost > 0 && lastDrawCost < 10 ? quickDraws + 1 : 0;
+    }
     if (time - lastResizeAt < 1800) return;
-    const next = slowDraws >= 5 ? Math.max(0.65, quality - 0.12) : quickDraws >= 48 ? Math.min(1, quality + 0.08) : quality;
+    const next = slowDraws >= (events.inspection ? 8 : 5) ? Math.max(0.65, quality - 0.12) : quickDraws >= (events.inspection ? 180 : 48) ? Math.min(1, quality + 0.08) : quality;
     if (next === quality) return;
     quality = next;
     slowDraws = quickDraws = 0;
@@ -180,7 +193,7 @@ export function createTransitStudio(canvas: HTMLCanvasElement, schedule: StudioS
     key.intensity = (2.4 - interior * 0.62) * (settings?.key ?? 1);
     fill.intensity = (inspection ? 1.27 : 1.05) * (settings?.fill ?? 1);
     rim.intensity = 2.7 * (settings?.rim ?? 1);
-    atmosphere.update((progress - 0.54) / 0.41, warm * interior, cold * interior, renderer.getPixelRatio());
+    atmosphere?.update((progress - 0.54) / 0.41, warm * interior, cold * interior, renderer.getPixelRatio());
     if (renderer.shadowMap.enabled) {
       if (inspection) {
         if (started - lastShadowAt > 48 && (Math.abs(inspection.yaw - shadowYaw) > 3.5 || Math.abs(flip - shadowFlip) > 2)) {
@@ -221,7 +234,7 @@ export function createTransitStudio(canvas: HTMLCanvasElement, schedule: StudioS
           cancelWarmup = undefined;
           if (lost || disposed || !active || progress >= 0.34) return;
           void renderer.compileAsync(model.liner, camera, scene).catch(() => undefined);
-          void renderer.compileAsync(atmosphere.particles, camera, scene).catch(() => undefined);
+          if (atmosphere) void renderer.compileAsync(atmosphere.particles, camera, scene).catch(() => undefined);
         });
       }
     }
@@ -233,6 +246,7 @@ export function createTransitStudio(canvas: HTMLCanvasElement, schedule: StudioS
   }
 
   function resize() {
+    if (events.inspection && !active) return;
     const nextWidth = canvas.clientWidth;
     const nextHeight = canvas.clientHeight;
     if (width === nextWidth && height === nextHeight) return;
@@ -269,7 +283,7 @@ export function createTransitStudio(canvas: HTMLCanvasElement, schedule: StudioS
       active = visible;
       if (active) queueDraw();
     },
-    renderInspection(view: InspectionView, visible: boolean) {
+    renderInspection(view: InspectionView, visible: boolean, interval = 0) {
       if (!inspection) {
         key.position.set(3.1, 6.2, 3.7);
         key.shadow.radius = 2.4;
@@ -277,13 +291,15 @@ export function createTransitStudio(canvas: HTMLCanvasElement, schedule: StudioS
       }
       inspection = view;
       frame = inspectionDirection;
+      const waking = visible && !active;
       active = visible;
+      inspectionInterval = interval;
       dirty = true;
-      if (active) queueDraw();
-      else {
-        cancelDraw?.();
-        cancelDraw = undefined;
-      }
+      if (waking) resize();
+      cancelDraw?.();
+      cancelDraw = undefined;
+      if (active) draw();
+      return active && ready && !lost && !!width && !!height;
     },
     setSettings(value: StudioSettings | null) {
       settings = value;
@@ -304,7 +320,7 @@ export function createTransitStudio(canvas: HTMLCanvasElement, schedule: StudioS
       observer.disconnect();
       canvas.removeEventListener("webglcontextlost", loseContext);
       model.dispose();
-      atmosphere.dispose();
+      atmosphere?.dispose();
       contact.dispose();
       key.shadow.dispose();
       floor.geometry.dispose();
