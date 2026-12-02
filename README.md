@@ -62,9 +62,9 @@ Em `npm run dev`, role até os capítulos após o Hero e abra **Cinematic Studio
 
 Na reconstrução, **Explorar em 3D** leva à vitrine `#exploracao-360`, logo antes da ficha técnica. Arraste na horizontal para girar ou use o controle de rotação com as setas. O zoom tem controle próprio. **Restaurar vista** centraliza a câmera e retorna ao zoom inicial.
 
-Os hotspots da tampa, do anel e do corpo aceitam clique ou toque. O arrasto horizontal pode começar sobre qualquer um deles. A vitrine apresenta o acabamento verde militar. O arraste e a seleção de detalhes pausam a rotação automática, que pode ser reativada no botão dedicado. Com movimento reduzido, a vitrine permanece manual. Se o WebGL falhar, a vitrine exibe uma fotografia e mantém os detalhes do produto acessíveis.
+Os hotspots da tampa, do aro e do corpo aceitam clique ou toque. O arrasto horizontal pode começar sobre qualquer um deles. A vitrine apresenta o acabamento verde militar. O arraste e a seleção de detalhes pausam a rotação automática, que pode ser reativada no botão dedicado. Com movimento reduzido, a vitrine permanece manual. Se o WebGL falhar, a vitrine exibe uma fotografia e mantém os detalhes do produto acessíveis.
 
-Os hotspots aproximam a câmera do componente escolhido. O zoom funciona durante a rotação automática e o arraste interrompe o movimento de câmera. O ajuste visual e a validação estão na [retomada da Fase 05](RETOMADA_FASE_05.md).
+Os hotspots aproximam a câmera do componente escolhido. O zoom funciona durante a rotação automática e o arraste interrompe o movimento de câmera. O comparativo de fluidez e o estado da preparação local estão na [retomada da Fase 05B](RETOMADA_FASE_05B.md).
 
 ## Referências do ZIP
 
