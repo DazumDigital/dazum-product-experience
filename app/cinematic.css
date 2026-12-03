@@ -1,5 +1,4 @@
 .cinematic-scene {
-  --camera: 0;
   --macro: 0;
   --lift: 0;
   --interior: 0;
@@ -9,9 +8,9 @@
   --closing: 0;
   --film-ink: #f3f2ed;
   --film-muted: #c0c9b6;
-  --art-center: 64%;
+  --art-center: 66%;
   --art-height: 49%;
-  --art-size: min(73svh, 63vw, 51rem);
+  --art-size: min(78svh, 64vw, 55rem);
   position: relative;
   isolation: isolate;
   color: var(--film-ink);
@@ -44,6 +43,7 @@
 
 .cinematic-art {
   --detail-camera: 0;
+  --studio-ready-blend: 0;
   position: relative;
   display: grid;
   grid-template-columns: 1fr 1fr;
@@ -74,43 +74,12 @@
 .cinematic-scene[data-film-active] .cinematic-art {
   isolation: isolate;
   background:
-    radial-gradient(ellipse 54% 67% at var(--art-center) 46%, #87947499 0%, #5a6a5199 37%, #39473444 62%, transparent 93%),
-    #171e17;
+    radial-gradient(ellipse 46% 68% at var(--art-center) 43%, #5b694fe0, #344332af 49%, transparent 97%),
+    linear-gradient(117deg, #141a15 22%, #212b22 66%, #171f18);
 }
-
-.cinematic-grid {
-  position: absolute;
-  inset: 0;
-  opacity: calc(0.29 - var(--closing) * 0.15);
-  background-image: linear-gradient(to right, #becbb34a 1px, transparent 1px), linear-gradient(to bottom, #becbb34a 1px, transparent 1px);
-  background-size: clamp(2rem, 4.4vw, 4.5rem) clamp(2rem, 4.4vw, 4.5rem);
-  background-position: var(--art-center) var(--art-height);
-  translate: calc(var(--camera) * -8px) calc(var(--dive) * 14px);
-  mask-image: radial-gradient(ellipse 63% 67% at var(--art-center) var(--art-height), black 18%, transparent 97%);
-  pointer-events: none;
-}
-
-.cinematic-reticle {
-  position: absolute;
-  left: var(--art-center);
-  top: var(--art-height);
-  width: calc(var(--art-size) * 0.88);
-  aspect-ratio: 1;
-  display: none;
-  place-items: center;
-  translate: -50% -50%;
-  scale: calc(1 + var(--camera) * 0.11 + var(--dive) * 0.24);
-  opacity: calc(0.78 - var(--macro) * 0.53 - var(--interior) * 0.61);
-  pointer-events: none;
-}
-.cinematic-scene[data-film-active] .cinematic-reticle { display: grid; }
-.cinematic-reticle i { grid-area: 1 / 1; width: 100%; aspect-ratio: 1; border: 1px solid #cbd7bb44; border-radius: 50%; }
-.cinematic-reticle i + i { width: 73%; border-color: #cbd7bb30; border-style: dashed; }
-.cinematic-reticle::after { grid-area: 1 / 1; width: calc(100% + 2rem); height: 1px; content: ""; background: linear-gradient(90deg, #d7e2cb69 0 10px, transparent 0 calc(100% - 10px), #d7e2cb69 0); }
 
 .cinematic-representations { display: contents; }
 .cinematic-scene[data-film-active] .cinematic-representations { display: block; position: absolute; inset: 0; }
-.cinematic-art[data-studio-handoff] .cinematic-representations { isolation: isolate; }
 
 .cinematic-assembly, .inside-visual {
   position: relative;
@@ -139,13 +108,8 @@
   transition: --studio-ready-blend 210ms cubic-bezier(0.2, 0.65, 0.3, 1);
 }
 
-.cinematic-art {
-  --studio-blend: calc(var(--studio-ready-blend) * var(--model-mix, 0));
-  --studio-edge: calc(var(--studio-blend) * 124% - 12%);
-}
 .cinematic-scene[data-film-active] .cinematic-assembly {
-  opacity: calc(1 - var(--interior));
-  mask-image: linear-gradient(transparent calc(var(--studio-edge) - 9%), #0003 calc(var(--studio-edge) - 4%), #000c calc(var(--studio-edge) + 4%), black calc(var(--studio-edge) + 9%));
+  opacity: calc((1 - var(--interior)) * (1 - var(--studio-ready-blend)));
 }
 .cinematic-scene[data-film-active] .cinematic-assembly::before {
   position: absolute;
@@ -155,8 +119,8 @@
   background: radial-gradient(ellipse, #111910a0, transparent 69%);
   pointer-events: none;
 }
-.cinematic-webgl { display: none; }
-.cinematic-scene[data-film-active] .cinematic-webgl {
+.cinematic-film-stage { display: none; }
+.cinematic-scene[data-film-active] .cinematic-film-stage {
   display: block;
   position: absolute;
   left: var(--art-center);
@@ -164,14 +128,42 @@
   translate: -50% -50%;
   width: calc(var(--art-size) * 1.12);
   height: calc(var(--art-size) * 1.12);
-  mask-image: linear-gradient(black calc(var(--studio-edge) - 9%), #000c calc(var(--studio-edge) - 4%), #0003 calc(var(--studio-edge) + 4%), transparent calc(var(--studio-edge) + 9%));
   pointer-events: none;
 }
-.cinematic-art[data-studio-handoff] .cinematic-webgl { mix-blend-mode: plus-lighter; }
+
+.cinematic-webgl {
+  display: block;
+  width: 100%;
+  height: 100%;
+  opacity: var(--studio-ready-blend);
+  mask-image: linear-gradient(#000 96%, transparent);
+}
+
+.cinematic-callouts {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+}
+
+.cinematic-webgl[data-studio-ready] + .cinematic-callouts { opacity: 1; }
+.cinematic-callouts g:not([data-callout-visible]) { visibility: hidden; }
+.cinematic-callouts path { fill: none; stroke: #d7dec5; stroke-width: 0.9; }
+.cinematic-callouts circle { fill: #e3d7b7; }
+.cinematic-callouts text {
+  fill: #f2efe5;
+  stroke: #253025;
+  stroke-width: 3px;
+  stroke-linejoin: round;
+  paint-order: stroke fill;
+  dominant-baseline: middle;
+  font: 550 clamp(0.68rem, 1vw, 0.91rem) var(--font-display);
+}
 .cinematic-product-motion {
   position: absolute;
   inset: 0;
-  transform: translate(calc(var(--camera) * -3%), calc(var(--camera) * 12% + var(--closing) * 7%)) scale(calc(1 + var(--camera) * 0.29 - var(--closing) * 0.10));
+  transform: translateY(calc(var(--closing) * 7%)) scale(calc(1 - var(--closing) * 0.10));
 }
 .cinematic-product-motion:has(~ [data-detail-ready]) { opacity: max(0, 1 - var(--macro) * 1.55); }
 .cinematic-photo, .cinematic-detail { position: absolute; inset: 0; }
@@ -213,7 +205,7 @@
 
 .cinematic-scene[data-film-active] .inside-visual {
   width: calc(var(--art-size) * 1.12);
-  opacity: calc(var(--interior) * (1 - var(--studio-blend)));
+  opacity: calc(var(--interior) * (1 - var(--studio-ready-blend)));
   scale: calc(0.76 + var(--dive) * 0.26);
   transform-origin: 50% 26%;
 }
@@ -288,28 +280,6 @@
 .inside-legend li:nth-child(2)::before { background: #9eae84; }
 .inside-legend li:nth-child(3)::before { background: #eff4e9; }
 
-.thermal-cue {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.65rem;
-  width: min(100%, 13.5rem);
-  margin-top: 1rem;
-  color: #e1e7db;
-  font: 500 0.8rem var(--font-display);
-}
-.thermal-cue i { position: relative; flex: 1; height: 2px; background: linear-gradient(to right, #e7b78a, #b6c7bc, #a0ced1); }
-.thermal-cue i::after {
-  content: "";
-  position: absolute;
-  left: 0;
-  top: 50%;
-  width: 100%;
-  height: 6px;
-  translate: var(--thermal-position, 47%) -50%;
-  background: radial-gradient(circle 3px at 3px center, #faf9f2 95%, transparent);
-}
-
 .cinematic-progress { display: none; position: absolute; inset: auto 0 0; height: clamp(3.2rem, 9svh, 5rem); }
 .cinematic-scene[data-film-active] .cinematic-progress { display: flex; }
 .cinematic-progress::before { top: 0; bottom: auto; }
@@ -329,7 +299,7 @@
   text-underline-offset: 0.25em;
   pointer-events: auto;
 }
-.cinematic-scene[data-film-active]:not([data-film-chapter="reconstrucao"][data-film-visible]) .cinematic-explore-link { visibility: hidden; }
+.cinematic-scene[data-film-active]:not([data-film-chapter="funcionamento"][data-film-visible]) .cinematic-explore-link { visibility: hidden; }
 
 @media (max-width: 767px) and (orientation: portrait) {
   .cinematic-scene { --art-center: 50%; --art-height: 41%; --art-size: min(56svh, 102vw); }
@@ -353,7 +323,7 @@
   .cinematic-scene[data-film-active] .chapter-title[data-text-split="lines"] .reveal-mask + .reveal-mask { margin-inline-start: 0.15em; }
   .chapter-description { max-width: 38ch; font-size: 0.93rem; line-height: 1.42; }
   .chapter-label { font-size: 0.68rem; }
-  .inside-legend, .thermal-cue, .chapter-note { margin-top: 0.52rem; }
+  .inside-legend, .chapter-note { margin-top: 0.52rem; }
   .inside-legend { font-size: 0.69rem; }
   .chapter-note { font-size: 0.72rem; }
   .cinematic-progress-hint { display: none; }
@@ -369,7 +339,7 @@
   .cinematic-scene[data-film-active] .cinematic-copy > li { top: 50%; width: min(45vw, 22rem); }
   .chapter-title { font-size: min(7vw, 12svh); margin-block: 0.34rem 0.45rem; }
   .chapter-description { font-size: 0.88rem; line-height: 1.35; }
-  .inside-legend, .thermal-cue, .chapter-note { margin-top: 0.35rem; }
+  .inside-legend, .chapter-note { margin-top: 0.35rem; }
   .cinematic-mast, .cinematic-progress { height: 3rem; }
 }
 

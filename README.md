@@ -21,7 +21,7 @@ No Windows, se o processo auxiliar de CSS do Turbopack falhar, use `npm run dev 
 - `lib/product.ts` reúne os textos, as especificações do briefing e os metadados das fotografias.
 - `public/produto/` contém os três WebP fornecidos. A máscara CSS oculta o fundo branco sem modificar os arquivos.
 - `components/product-hero/` contém a composição, o hook de movimento e o player Canvas opcional.
-- `components/cinematic/` contém o segundo palco, o recorte fotográfico da tampa e do corpo, o fallback SVG e a timeline dos capítulos 02 a 06. `webgl/` reúne o modelo, o estúdio Three.js, o Cinematic Studio e a vitrine independente.
+- `components/cinematic/` contém o segundo palco, o fallback fotográfico e SVG e a timeline das sete etapas da desmontagem. `webgl/` reúne o modelo, a projeção das linhas indicadoras, o estúdio Three.js, o Cinematic Studio e a vitrine independente.
 - `components/motion/` contém as máscaras tipográficas, o observador das entradas convencionais e as microinterações de cursor.
 - `lib/transit-chapters.ts` contém a narrativa e os rótulos do corte.
 
@@ -48,7 +48,7 @@ Quando a sequência estiver disponível, confira o recorte central em desktop e 
 
 ## Corte conceitual e futuros assets
 
-O 3D usa geometria paramétrica com logotipo extraído da fotografia frontal. A separação e os indicadores são ilustrativos. Quando o WebGL está indisponível, os recortes das fotos e o SVG representam a mesma narrativa. A luz quente, o vapor e as partículas frias acompanham a posição da rolagem.
+O segundo scroll usa uma cena WebGL contínua, controlada nos dois sentidos pela rolagem nativa. Tampa, corpo, câmera e aba Flip Top usam o mesmo progresso. O 3D reutiliza a geometria paramétrica com logotipo extraído da fotografia frontal. As linhas acompanham pontos das peças. O corte interno e o movimento da aba são ilustrativos. Se o WebGL ficar indisponível, entram as fotos e o SVG. A luz quente, o vapor e as partículas frias acentuam o capítulo interno.
 
 - Para a sequência interna, passe `insideSequence` ao `CinematicExperience`, usando a mesma configuração WebP acima. O player começa a solicitar os frames próximo ao capítulo interno. O SVG cobre os intervalos sem um frame disponível.
 - Para GLB ou GLTF, passe um renderizador pelo slot `insideAsset`. Seu componente pode escutar `transit:inside-progress` no ancestral `[data-inside-asset]`. O evento entrega `{ progress, active }`, com progresso de 0 a 1 e indicação de visibilidade. Adicione `data-inside-ready` ao elemento do renderizador após o primeiro desenho. O SVG permanece como fallback enquanto o renderizador carrega. Use a preferência de movimento reduzido e carregue o renderizador e o modelo quando o capítulo se aproximar.
@@ -60,7 +60,7 @@ Em `npm run dev`, role até os capítulos após o Hero e abra **Cinematic Studio
 
 ## Exploração 360°
 
-Na reconstrução, **Explorar em 3D** leva à vitrine `#exploracao-360`, logo antes da ficha técnica. Arraste na horizontal para girar ou use o controle de rotação com as setas. O zoom tem controle próprio. **Restaurar vista** centraliza a câmera e retorna ao zoom inicial.
+No capítulo de funcionamento, **Explorar em 3D** leva à vitrine `#exploracao-360`, logo antes da ficha técnica. Arraste na horizontal para girar ou use o controle de rotação com as setas. O zoom tem controle próprio. **Restaurar vista** centraliza a câmera e retorna ao zoom inicial.
 
 Os hotspots da tampa, do aro e do corpo aceitam clique ou toque. O arrasto horizontal pode começar sobre qualquer um deles. A vitrine apresenta o acabamento verde militar. O arraste e a seleção de detalhes pausam a rotação automática, que pode ser reativada no botão dedicado. Com movimento reduzido, a vitrine permanece manual. Se o WebGL falhar, a vitrine exibe uma fotografia e mantém os detalhes do produto acessíveis.
 

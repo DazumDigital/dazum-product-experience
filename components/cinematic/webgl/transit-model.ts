@@ -52,8 +52,9 @@ function brushedSteelTexture() {
   return texture;
 }
 
-export function createTransitModel() {
+export function createTransitModel(cinematic = false) {
   const product = new THREE.Group();
+  const body = cinematic ? new THREE.Group() : product;
   const lid = new THREE.Group();
   const surface = finishTexture();
   const brush = brushedSteelTexture();
@@ -89,20 +90,27 @@ export function createTransitModel() {
   jacket.add(lathe(exterior, enamel, back), lathe(band, steel, back), lathe(foot, dark, back));
   removableFront.add(lathe(exterior, enamel.clone(), front), lathe(band, steel.clone(), front), lathe(foot, dark.clone(), front));
 
-  const liner = lathe([
+  const linerProfile = [
     [0, -1.454], [0.23, -1.454], [0.305, -1.443], [0.35, -1.418], [0.373, -1.382], [0.385, -1.326],
     [0.391, -0.85], [0.399, 1.28], [0.407, 1.37], [0.412, 1.401], [0.408, 1.417],
-  ], linerSteel, back);
-  const linerVertices = liner.geometry.getAttribute("position");
-  const linerUv = liner.geometry.getAttribute("uv");
-  const linerShading = new Float32Array(linerVertices.count * 3);
-  for (let index = 0; index < linerVertices.count; index++) {
-    const height = linerVertices.getY(index);
-    const shade = 0.63 + 0.37 * THREE.MathUtils.smoothstep(height, -1.45, -0.57);
-    linerUv.setY(index, (height + 1.454) / 2.871);
-    linerShading.fill(shade, index * 3, index * 3 + 3);
+  ];
+  function makeLiner(material: THREE.MeshStandardMaterial, arc: readonly [number, number]) {
+    const mesh = lathe(linerProfile, material, arc);
+    const vertices = mesh.geometry.getAttribute("position");
+    const uv = mesh.geometry.getAttribute("uv");
+    const shading = new Float32Array(vertices.count * 3);
+    for (let index = 0; index < vertices.count; index++) {
+      const height = vertices.getY(index);
+      const shade = 0.63 + 0.37 * THREE.MathUtils.smoothstep(height, -1.45, -0.57);
+      uv.setY(index, (height + 1.454) / 2.871);
+      shading.fill(shade, index * 3, index * 3 + 3);
+    }
+    mesh.geometry.setAttribute("color", new THREE.BufferAttribute(shading, 3));
+    return mesh;
   }
-  liner.geometry.setAttribute("color", new THREE.BufferAttribute(linerShading, 3));
+  const liner = makeLiner(linerSteel, back);
+  const frontLiner = cinematic ? makeLiner(linerSteel.clone(), front) : undefined;
+  if (frontLiner) frontLiner.castShadow = false;
   const outerLining = lathe([[0.45, -1.49], [0.451, rim - 0.025]], crossSection, back);
   const cut = new THREE.Group();
   cut.add(outerLining);
@@ -178,7 +186,10 @@ export function createTransitModel() {
   const seal = lathe([[0.334, -0.007], [0.338, -0.039], [0.365, -0.042], [0.38, -0.025], [0.379, 0.002]], dark);
   hinge.add(flip);
   lid.add(hinge, latch, seal);
-  product.add(jacket, removableFront, liner, cut, lid);
+  body.add(jacket, removableFront, liner, cut);
+  if (frontLiner) body.add(frontLiner);
+  if (cinematic) product.add(body);
+  product.add(lid);
 
   const logoMaterial = new THREE.MeshStandardMaterial({ transparent: true, opacity: 0, roughness: 0.7, depthWrite: false });
   const logo = new THREE.Mesh(new THREE.CylinderGeometry(0.477, 0.473, 0.34, 28, 1, true, -0.61, 1.22), logoMaterial);
@@ -216,27 +227,48 @@ export function createTransitModel() {
 
   const frontMaterials = removableFront.children.slice(0, 3).map((object) => (object as THREE.Mesh<THREE.BufferGeometry, THREE.MeshStandardMaterial>).material);
 
+  function setCut(interior: number, showLiner: boolean) {
+    const coverage = 1 - interior;
+    removableFront.visible = coverage > 0.005;
+    cut.visible = interior > 0.055;
+    liner.visible = showLiner || cut.visible;
+    for (const material of frontMaterials) {
+      material.opacity = coverage;
+      material.transparent = coverage < 0.998;
+      material.depthWrite = coverage >= 0.998;
+    }
+    logoMaterial.opacity = logoMaterial.map ? coverage : 0;
+    if (frontLiner) {
+      frontLiner.visible = showLiner && interior < 0.88;
+      frontLiner.material.opacity = coverage;
+      frontLiner.material.transparent = coverage < 0.998;
+      frontLiner.material.depthWrite = coverage >= 0.998;
+    }
+  }
+
   return {
     product,
     liner,
+    filmParts: cinematic ? { body, lid } : undefined,
     logoLoaded,
     position(lift: number, interior: number, tilt: number, flipAngle = 0, spread = 0) {
-      const coverage = 1 - interior;
-      removableFront.visible = coverage > 0.005;
-      cut.visible = interior > 0.055;
-      liner.visible = interior > 0.055 || lift > 0.45;
-      for (const material of frontMaterials) {
-        material.opacity = coverage;
-        material.transparent = coverage < 0.998;
-        material.depthWrite = coverage >= 0.998;
-      }
-      logoMaterial.opacity = logoMaterial.map ? coverage : 0;
+      setCut(interior, lift > 0.45);
       lid.visible = interior < 0.96;
       seal.visible = lift > 0.11 || interior > 0.1;
       lid.position.set(spread * 0.5, rim + lift * 0.61 + interior * 0.92, -lift * 0.043 - spread * 0.14);
       lid.rotation.set(lift * 0.28, lift * 0.13, lift * -0.074);
       hinge.rotation.x = -flipAngle;
       product.rotation.set(tilt * -0.035, tilt * -0.09, tilt * 0.034);
+    },
+    positionFilm(lift: number, spread: number, interior: number, flipAngle: number, adjustment = 0) {
+      setCut(interior, lift > 0.12 || flipAngle > 0.12);
+      body.position.x = -spread * 0.16;
+      body.rotation.y = -spread * 0.12;
+      lid.position.set(spread * 0.71 + adjustment * 0.5, rim + lift * 0.59 + spread * 0.25, spread * 0.13 - adjustment * 0.14);
+      lid.rotation.set(lift * 0.22 + spread * 0.28, spread * 0.24, -spread * 0.13);
+      hinge.rotation.x = -flipAngle;
+      seal.visible = lift > 0.11;
+      product.rotation.set(0, 0, 0);
     },
     setEnamel(values: typeof referenceEnamel) {
       for (const material of [enamel, frontMaterials[0]]) {

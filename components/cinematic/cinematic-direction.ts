@@ -1,5 +1,3 @@
-export const chapterTimes = [0, 0.195, 0.39, 0.61, 0.82] as const;
-
 export function transition(progress: number, start: number, end: number) {
   const t = Math.max(0, Math.min(1, (progress - start) / (end - start)));
   return t * t * t * (t * (t * 6 - 15) + 10);
@@ -7,18 +5,33 @@ export function transition(progress: number, start: number, end: number) {
 
 export function sampleDirection(progress: number) {
   const fade = (start: number, end: number) => transition(progress, start, end);
-  const temperature = fade(0.671, 0.797);
+  const approach = fade(0.018, 0.17);
+  const lift = fade(0.138, 0.306) * (1 - fade(0.792, 0.887));
+  const spread = fade(0.262, 0.414) * (1 - fade(0.746, 0.843));
+  const interior = fade(0.584, 0.647) * (1 - fade(0.737, 0.821));
+  const dive = fade(0.56, 0.671) * (1 - fade(0.741, 0.854));
+  const temperature = fade(0.647, 0.702);
+  const closing = fade(0.747, 0.887);
+  const demo = fade(0.882, 0.944);
+
   return {
-    camera: fade(0, 0.159) * (1 - fade(0.167, 0.263)),
-    macro: fade(0.06, 0.133) * (1 - fade(0.148, 0.216)),
-    detailCamera: fade(0.053, 0.22),
-    lift: fade(0.268, 0.412) * (1 - fade(0.815, 0.948)),
-    interior: fade(0.329, 0.462) * (1 - fade(0.799, 0.913)),
-    dive: fade(0.315, 0.548) * (1 - fade(0.788, 0.926)),
-    warm: fade(0.558, 0.653) * (1 - temperature),
-    cold: temperature * (1 - fade(0.817, 0.942)),
-    closing: fade(0.908, 1),
-    modelMix: fade(0.224, 0.309) * (1 - fade(0.952, 0.997)),
+    macro: demo,
+    detailCamera: demo * 0.64,
+    lift,
+    spread,
+    interior,
+    dive,
+    warm: interior * (1 - temperature) * 0.76,
+    cold: interior * temperature * 0.89,
+    closing,
+    orbit: 0.065 + approach * 0.215 - spread * 0.16 + dive * 0.39 + demo * 0.37,
+    elevation: 0.115 + approach * 0.37 + lift * 0.39 + dive * 0.64 + demo * 1.8,
+    distance: 6.89 - approach * 0.18 + lift * 0.43 + spread * 0.83 + dive * 0.1 - demo * 0.64,
+    targetX: spread * 0.25 + demo * 0.03,
+    targetY: 0.038 + lift * 0.29 + spread * 0.23 - dive * 0.04 + demo * 0.43,
+    flip: fade(0.93, 0.984) * 102,
+    partLabels: fade(0.428, 0.468) * (1 - fade(0.548, 0.582)),
+    sectionLabels: fade(0.628, 0.667) * (1 - fade(0.723, 0.756)),
   };
 }
 
