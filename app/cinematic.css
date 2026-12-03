@@ -149,11 +149,11 @@
 
 .cinematic-webgl[data-studio-ready] + .cinematic-callouts { opacity: 1; }
 .cinematic-callouts g:not([data-callout-visible]) { visibility: hidden; }
-.cinematic-callouts path { fill: none; stroke: #d7dec5; stroke-width: 0.9; stroke-dasharray: 1; }
+.cinematic-callouts path { fill: none; stroke: #e0e6d3; stroke-width: 1.05; stroke-dasharray: 1; }
 .cinematic-callouts circle { fill: #e3d7b7; }
 .cinematic-callouts text {
-  fill: #f2efe5;
-  stroke: #253025;
+  fill: #f7f4eb;
+  stroke: #1b251e;
   stroke-width: 3px;
   stroke-linejoin: round;
   paint-order: stroke fill;

@@ -58,16 +58,21 @@ export function createTransitModel(cinematic = false) {
   const lid = new THREE.Group();
   const surface = finishTexture();
   const brush = brushedSteelTexture();
-  const defaultFinish = cinematic ? { ...referenceEnamel, roughness: 0.49 } : referenceEnamel;
+  const defaultFinish = cinematic ? { ...referenceEnamel, roughness: 0.43 } : referenceEnamel;
   const enamel = new THREE.MeshStandardMaterial({
     ...defaultFinish,
     bumpMap: surface,
-    bumpScale: cinematic ? 0.006 : 0.004,
+    bumpScale: cinematic ? 0.0048 : 0.004,
+    envMapIntensity: cinematic ? 0.84 : 1,
   });
-  const steel = new THREE.MeshStandardMaterial({ color: 0xc7cdcc, roughness: 0.24, metalness: 0.93, side: THREE.DoubleSide });
+  const steel = new THREE.MeshStandardMaterial({
+    color: cinematic ? 0xd4d8d5 : 0xc7cdcc, roughness: cinematic ? 0.31 : 0.24,
+    metalness: 0.93, roughnessMap: cinematic ? brush : null, side: THREE.DoubleSide,
+  });
   const linerSteel = new THREE.MeshStandardMaterial({
-    color: cinematic ? 0xccd2d1 : 0xbfc8c8, roughness: cinematic ? 0.56 : 0.45,
+    color: cinematic ? 0xc1c9cd : 0xbfc8c8, roughness: cinematic ? 0.61 : 0.45,
     roughnessMap: brush, metalness: 0.96, side: THREE.DoubleSide, vertexColors: true,
+    envMapIntensity: cinematic ? 0.88 : 1,
   });
   const cap = new THREE.MeshStandardMaterial({ color: 0x626f52, roughness: cinematic ? 0.53 : 0.60, metalness: 0.04 });
   const capTint = new THREE.Color().setRGB(cap.color.r / enamel.color.r, cap.color.g / enamel.color.g, cap.color.b / enamel.color.b);
@@ -139,7 +144,8 @@ export function createTransitModel(cinematic = false) {
     const shading = new Float32Array(vertices.count * 3);
     for (let index = 0; index < vertices.count; index++) {
       const height = vertices.getY(index);
-      const shade = 0.63 + 0.37 * THREE.MathUtils.smoothstep(height, -1.45, -0.57);
+      const depth = THREE.MathUtils.smoothstep(height, -1.46, cinematic ? 0.55 : -0.57);
+      const shade = cinematic ? 0.42 + 0.58 * depth : 0.63 + 0.37 * depth;
       uv.setY(index, (height + 1.454) / 2.871);
       shading.fill(shade, index * 3, index * 3 + 3);
     }
@@ -149,14 +155,19 @@ export function createTransitModel(cinematic = false) {
   const liner = makeLiner(linerSteel, back);
   const frontLiner = cinematic ? makeLiner(linerSteel.clone(), front) : undefined;
   if (frontLiner) frontLiner.castShadow = false;
-  const outerLining = lathe([[0.45, -1.49], [0.451, rim - 0.025]], crossSection, back);
+  const innerJacket = cinematic ? new THREE.MeshStandardMaterial({
+    color: 0x67746b, metalness: 0.7, roughness: 0.48, side: THREE.DoubleSide,
+  }) : crossSection;
+  const outerLining = lathe([[0.45, -1.49], [0.451, rim - 0.025]], innerJacket, back);
+  const linerEdge = cinematic ? linerSteel.clone() : crossSection;
+  linerEdge.vertexColors = false;
   const cut = new THREE.Group();
   cut.add(outerLining);
   for (const edge of [opening, -opening]) {
     const edgeGroup = new THREE.Group();
     edgeGroup.rotation.y = edge;
     for (const [radius, thickness, height] of [[0.463, 0.032, 2.92], [0.4, 0.021, 2.83]]) {
-      const inset = new THREE.Mesh(new THREE.BoxGeometry(0.008, height, thickness), cinematic && radius === 0.4 ? steel : crossSection);
+      const inset = new THREE.Mesh(new THREE.BoxGeometry(0.008, height, thickness), radius === 0.4 ? linerEdge : crossSection);
       inset.position.set(0, -0.045, radius);
       edgeGroup.add(inset);
     }
@@ -221,15 +232,21 @@ export function createTransitModel(cinematic = false) {
   latch.position.set(0, 0.137, -0.071);
   latch.castShadow = true;
   latch.receiveShadow = true;
-  const seal = lathe([[0.334, -0.007], [0.338, -0.039], [0.365, -0.042], [0.38, -0.025], [0.379, 0.002]], dark);
-  const undersideRelief = cinematic ? new THREE.Mesh(new RoundedBoxGeometry(0.32, 0.075, 0.31, 3, 0.032), cap) : undefined;
+  const gasket = cinematic ? new THREE.MeshStandardMaterial({ color: 0x30342b, roughness: 0.76, metalness: 0 }) : dark;
+  const seal = lathe([[0.334, -0.007], [0.338, -0.039], [0.365, -0.042], [0.38, -0.025], [0.379, 0.002]], gasket);
+  const undersideRelief = cinematic ? new THREE.Mesh(new RoundedBoxGeometry(0.32, 0.064, 0.31, 3, 0.022), cap) : undefined;
   if (undersideRelief) {
-    undersideRelief.position.set(0, -0.03, 0.015);
+    undersideRelief.position.set(0, -0.028, 0.015);
     undersideRelief.receiveShadow = true;
     lid.add(undersideRelief);
   }
   hinge.add(flip);
   if (cinematic) {
+    const hingeSupport = new THREE.Mesh(new RoundedBoxGeometry(0.27, 0.058, 0.078, 2, 0.018), cap);
+    hingeSupport.position.set(0, 0.161, -0.351);
+    hingeSupport.receiveShadow = true;
+    lid.add(hingeSupport);
+
     // The raised green outline follows the black tab in the filmed opening.
     const outline = new THREE.Shape();
     outline.moveTo(-0.182, 0.028);
@@ -256,8 +273,10 @@ export function createTransitModel(cinematic = false) {
   if (cinematic) product.add(body);
   product.add(lid);
 
-  const logoMaterial = new THREE.MeshStandardMaterial({ transparent: true, opacity: 0, roughness: 0.7, depthWrite: false });
-  const logo = new THREE.Mesh(new THREE.CylinderGeometry(0.477, 0.473, 0.34, 28, 1, true, -0.61, 1.22), logoMaterial);
+  const logoMaterial = new THREE.MeshStandardMaterial({
+    transparent: true, opacity: 0, roughness: cinematic ? 0.84 : 0.7, alphaTest: cinematic ? 0.025 : 0, depthWrite: false,
+  });
+  const logo = new THREE.Mesh(new THREE.CylinderGeometry(cinematic ? 0.481 : 0.477, cinematic ? 0.477 : 0.473, 0.34, 28, 1, true, -0.61, 1.22), logoMaterial);
   logo.position.y = 0.786;
   removableFront.add(logo);
 
@@ -275,9 +294,9 @@ export function createTransitModel(cinematic = false) {
       const pixels = context.getImageData(0, 0, 192, 112);
       for (let index = 0; index < pixels.data.length; index += 4) {
         const green = pixels.data[index + 1];
-        pixels.data[index] = 29;
-        pixels.data[index + 1] = 34;
-        pixels.data[index + 2] = 25;
+        pixels.data[index] = cinematic ? 18 : 29;
+        pixels.data[index + 1] = cinematic ? 22 : 34;
+        pixels.data[index + 2] = cinematic ? 16 : 25;
         pixels.data[index + 3] = Math.max(0, Math.min(255, (56 - green) * 22));
       }
       context.putImageData(pixels, 0, 0);

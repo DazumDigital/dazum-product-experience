@@ -64,7 +64,10 @@ export function createTransitStudio(canvas: HTMLCanvasElement, schedule: StudioS
   const atmosphere = events.inspection ? undefined : createTransitAtmosphere();
   const contact = createContactShadow();
   if (atmosphere) {
-    key.position.set(3.8, 7.1, 4.8);
+    key.position.set(3.3, 6.1, 4.8);
+    fill.position.set(-3.6, -1.15, 3.1);
+    fill.color.set(0xe1e7dd);
+    rim.position.set(2.6, 3.4, -4);
     model.product.add(atmosphere.particles);
     scene.add(insideLight);
   }
@@ -208,12 +211,12 @@ export function createTransitStudio(canvas: HTMLCanvasElement, schedule: StudioS
     const coldShare = cold / (warm + cold || 1);
     thermalTint.copy(amber).lerp(ice, coldShare);
     insideLight.position.set(-0.19 + dive * 0.38, 0.94 - dive * 0.19 + cold * 0.13, 0.32 - cold * 0.16);
-    insideLight.intensity = interior * (0.98 + warm * 1.67 + cold * 1.74);
+    insideLight.intensity = interior * (0.82 + warm * 1.28 + cold * 1.32);
     insideLight.color.copy(neutral).lerp(thermalTint, thermalWeight);
     rim.color.copy(neutral).lerp(thermalTint, thermalWeight * (0.74 + coldShare * 0.14));
     key.intensity = (2.4 - interior * 0.46 + frame.underside * 0.18) * (settings?.key ?? 1);
-    fill.intensity = (inspection ? 1.27 : 1.18) * (settings?.fill ?? 1);
-    rim.intensity = (2.7 + frame.underside * 0.4) * (settings?.rim ?? 1);
+    fill.intensity = (inspection ? 1.27 : 1.09 + frame.underside * 0.62) * (settings?.fill ?? 1);
+    rim.intensity = (inspection ? 2.7 : 3.04 + frame.underside * 0.4) * (settings?.rim ?? 1);
     atmosphere?.update((progress - 0.57) / 0.24, warm, cold, renderer.getPixelRatio());
     if (renderer.shadowMap.enabled) {
       if (inspection) {

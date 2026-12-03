@@ -11,7 +11,7 @@ export function createExplodedCallouts(stage: HTMLElement | null, parts: FilmPar
     lid: { part: parts.lid, point: new Vector3(0.35, 0.13, 0.24), offset: -10, section: false },
     rim: { part: parts.body, point: new Vector3(0.43, 1.4, 0.21), offset: 10, section: false },
     body: { part: parts.body, point: new Vector3(0.43, -0.37, 0.18), offset: 10, section: false },
-    liner: { part: parts.body, point: new Vector3(0.395, 0.83, 0.09), offset: -10, section: true },
+    liner: { part: parts.body, point: new Vector3(-0.055, 0.83, -0.39), offset: -10, section: true },
     vacuum: { part: parts.body, point: new Vector3(0.422, -0.34, 0.1), offset: 10, section: true },
   };
   const leaders = filmCallouts.flatMap(({ id }) => {
