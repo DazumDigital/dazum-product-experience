@@ -9,7 +9,8 @@ const IMMERSION_END = 0.88;
 export function useHeroMotion(
   sceneRef: RefObject<HTMLDivElement | null>,
   canvasRef: RefObject<HTMLCanvasElement | null>,
-  sequence?: FrameSequence,
+  sequence: FrameSequence | undefined,
+  requestDetail: () => void,
 ) {
   useEffect(() => {
     const scene = sceneRef.current;
@@ -50,16 +51,21 @@ export function useHeroMotion(
 
         scrub
           .to("[data-stage]", { "--reveal": 1, duration: 0.32, ease: "power2.inOut" }, 0)
-          .to("[data-copy-left]", { x: mobile ? "-24vw" : "-19vw", opacity: 0, duration: 0.22 }, 0.02)
-          .to("[data-copy-right]", { x: mobile ? "26vw" : "21vw", opacity: 0, duration: 0.22 }, 0.02)
+          .to("[data-copy-left]", { x: mobile ? "-12vw" : "-16vw", opacity: 0, duration: 0.24, ease: "sine.inOut" }, 0.02)
+          .to("[data-copy-right]", { x: mobile ? "13vw" : "18vw", opacity: 0, duration: 0.24, ease: "sine.inOut" }, 0.036)
           .to("[data-intro]", { opacity: 0, duration: 0.15 }, 0.01)
           .to("[data-scroll-guide]", { opacity: 0, duration: 0.1 }, 0)
           .to("[data-immersion]", { opacity: 1, duration: 0.09 }, 0.29)
-          .to("[data-stage-photos]", { "--angle": 1, duration: 0.118, ease: "sine.inOut" }, 0.35)
-          .to("[data-stage-photos]", { "--close-travel": 1, duration: 0.2, ease: "sine.inOut" }, 0.62)
-          .to("[data-stage-photos]", { "--close": 1, duration: 0.096, ease: "sine.inOut" }, 0.616)
-          .to("[data-immersion]", { opacity: 0, duration: 0.09 }, 0.91)
-          .to("[data-stage]", { "--exit": 1, duration: 0.12 }, 0.88)
+          .call(requestDetail, [], 0.12)
+          .to("[data-stage-photos]", { "--angle": 1, duration: 0.155, ease: "sine.inOut" }, 0.26)
+          .to("[data-stage-photos]", { "--detail": 1, duration: 0.068, ease: "sine.inOut" }, 0.414)
+          .to("[data-stage-photos]", { "--detail": 0, duration: 0.065, ease: "sine.inOut" }, 0.547)
+          .to("[data-stage-photos]", { "--close-travel": 1, duration: 0.155, ease: "sine.inOut" }, 0.619)
+          .to("[data-stage-photos]", { "--close": 1, duration: 0.108, ease: "sine.inOut" }, 0.624)
+          .to("[data-stage-photos]", { "--close": 0, "--close-travel": 0, duration: 0.112, ease: "sine.inOut" }, 0.794)
+          .to("[data-stage-photos]", { "--angle": 0, duration: 0.12, ease: "sine.inOut" }, 0.836)
+          .to("[data-immersion]", { opacity: 0, duration: 0.093, ease: "sine.inOut" }, 0.862)
+          .to("[data-stage]", { "--exit": 1, duration: 0.176, ease: "sine.inOut" }, 0.824)
           .to("[data-scroll-progress]", { scaleX: 1, duration: 1 }, 0);
 
         const caption = scene.querySelector<HTMLElement>("[data-immersion]");
@@ -67,7 +73,12 @@ export function useHeroMotion(
           const progress = scrub.progress();
           scene.classList.toggle("is-immersed", progress >= 0.25);
           player?.seek((progress - IMMERSION_START) / (IMMERSION_END - IMMERSION_START), progress >= IMMERSION_START);
-          if (caption) caption.dataset.current = progress < 0.41 ? "frente" : progress < 0.666 ? "perfil" : "tampa";
+          if (caption) {
+            const current = progress < 0.33 || progress > 0.89 ? "frente"
+              : progress >= 0.45 && progress < 0.58 ? "acabamento"
+              : progress >= 0.665 && progress < 0.86 ? "tampa" : "perfil";
+            if (caption.dataset.current !== current) caption.dataset.current = current;
+          }
         };
         scrub.eventCallback("onUpdate", syncProgress);
         syncProgress();
@@ -101,5 +112,5 @@ export function useHeroMotion(
       stop?.();
       preference.removeEventListener("change", syncPreference);
     };
-  }, [sceneRef, canvasRef, sequence]);
+  }, [sceneRef, canvasRef, sequence, requestDetail]);
 }

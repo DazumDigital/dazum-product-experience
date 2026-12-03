@@ -199,6 +199,27 @@ export function createTransitModel(cinematic = false) {
     lid.add(undersideRelief);
   }
   hinge.add(flip);
+  if (cinematic) {
+    // The raised green outline follows the black tab in the filmed opening.
+    const outline = new THREE.Shape();
+    outline.moveTo(-0.182, 0.028);
+    outline.lineTo(-0.182, 0.214);
+    outline.quadraticCurveTo(-0.182, 0.236, -0.159, 0.236);
+    outline.lineTo(0.159, 0.236);
+    outline.quadraticCurveTo(0.182, 0.236, 0.182, 0.214);
+    outline.lineTo(0.182, 0.028);
+    outline.lineTo(0.135, 0.028);
+    outline.lineTo(0.135, 0.19);
+    outline.lineTo(-0.135, 0.19);
+    outline.lineTo(-0.135, 0.028);
+    outline.closePath();
+    const surround = new THREE.Mesh(new THREE.ExtrudeGeometry(outline, {
+      depth: 0.026, bevelSize: 0.007, bevelThickness: 0.006, bevelSegments: 1, curveSegments: 4,
+    }), cap);
+    surround.rotation.x = Math.PI / 2;
+    surround.position.y = -0.012;
+    hinge.add(surround);
+  }
   lid.add(hinge, latch, seal);
   body.add(jacket, removableFront, liner, cut);
   if (frontLiner) body.add(frontLiner);

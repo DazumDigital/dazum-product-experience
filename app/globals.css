@@ -116,6 +116,10 @@ body {
 .hero-stage {
   --reveal: 0;
   --exit: 0;
+  --landing-center: 66%;
+  --landing-x: 16vw;
+  --landing-y: -1.5svh;
+  --landing-scale-delta: 0.015;
   position: absolute;
   inset: 0;
   isolation: isolate;
@@ -126,7 +130,7 @@ body {
     calc(var(--stage-side) * (1 - var(--reveal)))
     round calc(4px * (1 - var(--reveal)))
   );
-  background: radial-gradient(ellipse 42% 80% at 51% 43%, #b6bda4 2%, #949e82 47%, #5f6a53 78%, #3d493b 100%);
+  background: radial-gradient(ellipse 42% 80% at 51% 42%, #b5bda4 2%, #929d81 44%, #53614d 78%, #344033 100%);
   animation: stage-enter 950ms ease-out both;
 }
 
@@ -137,12 +141,14 @@ body {
 
 .hero-stage::after {
   position: absolute;
-  z-index: 3;
+  z-index: 0;
   inset: 0;
   content: "";
   pointer-events: none;
-  background: linear-gradient(140deg, #111a13, #3e4b3c);
-  opacity: calc(var(--exit) * 0.46);
+  background:
+    radial-gradient(ellipse 46% 68% at var(--landing-center) 43%, #5b694fe0, #344332af 49%, transparent 97%),
+    linear-gradient(117deg, #141a15 22%, #212b22 66%, #171f18);
+  opacity: var(--exit);
 }
 
 .stage-grid {
@@ -193,11 +199,12 @@ body {
 
 .stage-shadow {
   position: absolute;
+  z-index: 1;
   top: calc(var(--stage-center) + min(27.6svh, 26vw));
   left: 50%;
   width: min(30svh, 29vw);
   height: min(11svh, 11vw);
-  translate: -35% -50%;
+  translate: calc(-35% + var(--landing-x) * var(--exit)) calc(-50% + var(--landing-y) * var(--exit));
   rotate: -9deg;
   opacity: calc(0.72 - var(--reveal) * 0.58);
   background: radial-gradient(ellipse, #1b241ab5, transparent 68%);
@@ -207,11 +214,13 @@ body {
   --angle: 0;
   --close: 0;
   --close-travel: 0;
+  --detail: 0;
   --angle-ready: 0;
   --close-ready: 0;
   --profile-travel: 0;
   --lid-edge: calc(var(--close-ready) * 124% - 12%);
   position: absolute;
+  z-index: 1;
   isolation: isolate;
   inset: 0;
 }
@@ -238,12 +247,29 @@ body {
   width: min(62svh, 63vw);
   max-width: none;
   aspect-ratio: 1;
-  translate: -50% -50%;
-  scale: calc(1 + var(--reveal) * 0.27 - var(--exit) * 0.05);
+  translate: calc(-50% + var(--landing-x) * var(--exit)) calc(-50% + var(--landing-y) * var(--exit));
+  scale: calc(1 + var(--reveal) * 0.27 - var(--exit) * var(--landing-scale-delta));
   opacity: 0;
 }
 
 .stage-shot img { width: 100%; height: auto; }
+
+.hero-material-detail {
+  position: absolute;
+  top: 49%;
+  left: 50%;
+  width: min(45svh, 72vw);
+  height: min(60svh, 31rem);
+  overflow: hidden;
+  opacity: 0;
+  transform: translate(-50%, -50%) scale(calc(0.92 + var(--detail) * 0.08));
+  mask-image: radial-gradient(ellipse 50% 50% at center, #000 40%, #000e 64%, transparent 100%);
+  pointer-events: none;
+}
+
+.hero-material-detail img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: center 32%; }
+.hero-material-detail[data-status="ready"] { opacity: var(--detail); }
+.stage-photos:has(.hero-material-detail[data-status="ready"]) .stage-frame { opacity: calc(1 - var(--detail)); }
 
 /* These percentage paths mask the white backdrop in the supplied photographs. */
 .stage-photos [data-view="frente"]:not([data-status="failed"]) {
@@ -257,7 +283,7 @@ body {
 
 [data-view="perfil"][data-status="ready"] {
   opacity: var(--angle);
-  rotate: calc(-1deg - 12deg * var(--angle));
+  rotate: calc(-1deg - 7deg * var(--angle));
   transform: translate(calc(var(--profile-travel) * 2.5%), calc(var(--profile-travel) * 11%)) scale(calc(1 + var(--profile-travel) * 0.26));
 }
 
@@ -422,6 +448,7 @@ body {
 
 .immersion-caption[data-current="frente"] [data-caption="frente"],
 .immersion-caption[data-current="perfil"] [data-caption="perfil"],
+.immersion-caption[data-current="acabamento"] [data-caption="acabamento"],
 .immersion-caption[data-current="tampa"] [data-caption="tampa"],
 .hero-scene:has(.hero-sequence[data-visible="true"]) [data-caption="sequence"] { display: block; }
 
@@ -445,6 +472,8 @@ body {
 .scroll-guide { display: none; align-items: center; gap: 0.7rem; }
 .hero-scene[data-motion="active"] .scroll-guide { display: flex; }
 .hero-model { grid-column: 3; text-align: right; }
+.hero-section-link { display: inline-flex; align-items: center; justify-self: end; gap: 0.55rem; min-height: 2.75rem; }
+.hero-section-link:hover, .hero-section-link:focus-visible { text-decoration: underline; text-underline-offset: 0.3em; }
 .scroll-track { display: none; grid-column: 2; height: 1px; background: #d6dfc949; }
 .hero-scene[data-motion="active"] .scroll-track { display: block; }
 .scroll-track i { display: block; width: 100%; height: 100%; scale: 1; transform: scaleX(0); transform-origin: left; background: #f3f2ed; }
@@ -516,12 +545,16 @@ body {
   .hero-capacity { position: static; margin-top: 0.6rem; }
 
   .hero-stage {
+    --landing-center: 50%;
+    --landing-x: 0vw;
+    --landing-y: -10.5svh;
+    --landing-scale-delta: 0.22;
     background: radial-gradient(ellipse 82% 48% at 50% var(--stage-center), #b6bda4 0%, #969f84 47%, #5e6954 83%, #3d493b);
   }
 
   .stage-halo { --halo-size: min(72vw, 43svh); }
   .stage-shadow { top: calc(var(--stage-center) + min(20svh, 48vw)); width: min(25svh, 57vw); height: 8svh; }
-  .stage-shot { width: min(45svh, 105vw); scale: calc(1 + var(--reveal) * 0.27); top: calc(var(--stage-center) - var(--reveal) * 7%); }
+  .stage-shot { width: min(45svh, 105vw); top: calc(var(--stage-center) - var(--reveal) * 7%); }
   [data-view="tampa"][data-status="ready"] { top: 60%; left: 53%; width: min(75svh, 142vw); }
   .stage-index { top: 0.9rem; left: 0.85rem; font-size: 0.6875rem; }
   .immersion-caption { bottom: 16%; }
@@ -530,6 +563,10 @@ body {
   .hero-rail .eyebrow { font-size: 0.6875rem; letter-spacing: 0.11em; }
   .hero-scene[data-motion="active"] .scroll-track { position: absolute; grid-column: auto; inset: auto var(--gutter) 1rem; }
   .specifications-inner { grid-template-columns: 1fr; }
+}
+
+@media (max-width: 767px) and (max-height: 640px) and (orientation: portrait) {
+  .hero-stage { --landing-y: -17svh; }
 }
 
 @media (max-width: 360px) {
@@ -553,6 +590,7 @@ body {
   .hero-title { position: absolute; translate: 0 -50%; font-size: min(9.1vw, 21svh); }
   .hero-brand, .hero-capacity { position: absolute; margin: 0; }
   .stage-shot { width: 66svh; }
+  .hero-stage { --landing-center: 72%; --landing-x: 22vw; --landing-y: -3.5svh; --landing-scale-delta: 0.225; }
   .stage-halo { --halo-size: 48svh; }
   .stage-shadow { top: 80%; width: 30svh; }
   .hero-rail { height: 13%; }

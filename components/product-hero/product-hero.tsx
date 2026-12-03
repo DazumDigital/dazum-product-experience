@@ -1,7 +1,7 @@
 "use client";
 
 import Image from "next/image";
-import { useRef, useState } from "react";
+import { useCallback, useRef, useState } from "react";
 import type { HeroProduct } from "@/lib/product";
 import type { FrameSequence } from "./frame-sequence";
 import { useHeroMotion } from "./use-hero-motion";
@@ -15,8 +15,11 @@ export function ProductHero({ product, sequence }: ProductHeroProps) {
   const scene = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
   const [status, setStatus] = useState<Partial<Record<HeroProduct["photos"][number]["id"], "ready" | "failed">>>({});
+  const [detailRequested, setDetailRequested] = useState(false);
+  const [detailStatus, setDetailStatus] = useState<"ready" | "failed">();
+  const requestDetail = useCallback(() => setDetailRequested(true), []);
   const availablePhotos = product.photos.filter((photo) => status[photo.id] !== "failed");
-  useHeroMotion(scene, canvas, sequence);
+  useHeroMotion(scene, canvas, sequence, requestDetail);
 
   return (
     <section id="inicio" aria-labelledby="product-title" className="hero">
@@ -57,6 +60,13 @@ export function ProductHero({ product, sequence }: ProductHeroProps) {
             {availablePhotos.length === 0 && (
               <p className="photo-unavailable" role="status">Fotografias indisponíveis</p>
             )}
+            {detailRequested && (
+              <div className="hero-material-detail" data-hero-detail data-status={detailStatus} aria-hidden="true">
+                <Image src="/produto/acabamento-07a.webp" alt="" width={560} height={944}
+                  unoptimized loading="eager" fetchPriority="low"
+                  onLoad={() => setDetailStatus("ready")} onError={() => setDetailStatus("failed")} />
+              </div>
+            )}
           </div>
           <canvas ref={canvas} className="hero-sequence" aria-hidden="true" />
         </div>
@@ -82,6 +92,7 @@ export function ProductHero({ product, sequence }: ProductHeroProps) {
             const caption = status[photo.id] === "failed" ? fallback?.caption : photo.caption;
             return <span key={photo.id} data-caption={photo.id}>{caption}</span>;
           })}
+          <span data-caption="acabamento">Logotipo e acabamento</span>
           <span data-caption="sequence">{product.color}</span>
         </div>
 
@@ -91,7 +102,9 @@ export function ProductHero({ product, sequence }: ProductHeroProps) {
             Role para explorar
           </div>
           <div className="scroll-track" aria-hidden="true"><i data-scroll-progress /></div>
-          <p className="hero-model eyebrow">Modelo {product.model}</p>
+          <a className="hero-model hero-section-link eyebrow" href="#experiencia-transit">
+            Ver desmontagem <span aria-hidden="true">↓</span>
+          </a>
         </div>
       </div>
     </section>
