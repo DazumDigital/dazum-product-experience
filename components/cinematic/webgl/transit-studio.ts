@@ -147,7 +147,7 @@ export function createTransitStudio(canvas: HTMLCanvasElement, schedule: StudioS
     const { dive, lift, spread, interior, warm, cold } = frame;
     const flip = inspection?.flip ?? settings?.flip ?? frame.flip;
     if (inspection) model.position(0, 0, 0, radians(flip));
-    else model.positionFilm(lift, spread, interior, radians(flip), settings?.spread);
+    else model.positionFilm(lift, spread, interior, radians(flip), frame.underside, settings?.spread);
     model.product.position.set(settings?.x ?? 0, settings?.y ?? 0, settings?.z ?? 0);
     if (inspection) {
       model.product.rotateY(radians(inspection.yaw));
@@ -187,13 +187,13 @@ export function createTransitStudio(canvas: HTMLCanvasElement, schedule: StudioS
     const thermalWeight = Math.min(1, warm + cold);
     const coldShare = cold / (warm + cold || 1);
     thermalTint.copy(amber).lerp(ice, coldShare);
-    insideLight.position.set(-0.1 + dive * 0.21, 0.94 - dive * 0.19 + cold * 0.13, 0.32 - cold * 0.16);
-    insideLight.intensity = interior * (1.12 + warm * 1.94 + cold * 2.14);
+    insideLight.position.set(-0.19 + dive * 0.38, 0.94 - dive * 0.19 + cold * 0.13, 0.32 - cold * 0.16);
+    insideLight.intensity = interior * (0.98 + warm * 1.67 + cold * 1.74);
     insideLight.color.copy(neutral).lerp(thermalTint, thermalWeight);
     rim.color.copy(neutral).lerp(thermalTint, thermalWeight * (0.74 + coldShare * 0.14));
-    key.intensity = (2.4 - interior * 0.62) * (settings?.key ?? 1);
-    fill.intensity = (inspection ? 1.27 : 1.05) * (settings?.fill ?? 1);
-    rim.intensity = 2.7 * (settings?.rim ?? 1);
+    key.intensity = (2.4 - interior * 0.46 + frame.underside * 0.18) * (settings?.key ?? 1);
+    fill.intensity = (inspection ? 1.27 : 1.18) * (settings?.fill ?? 1);
+    rim.intensity = (2.7 + frame.underside * 0.4) * (settings?.rim ?? 1);
     atmosphere?.update((progress - 0.57) / 0.24, warm, cold, renderer.getPixelRatio());
     if (renderer.shadowMap.enabled) {
       if (inspection) {
@@ -322,7 +322,7 @@ export function createTransitStudio(canvas: HTMLCanvasElement, schedule: StudioS
     },
     setSettings(value: StudioSettings | null) {
       settings = value;
-      model.setEnamel(value ?? referenceEnamel);
+      model.setEnamel(value ?? undefined);
       key.color.copy(value ? studioWhite(value.kelvin, whiteBalance) : keyColor);
       hemisphere.intensity = 0.77 * (value?.ambient ?? 1);
       scene.environmentIntensity = 0.92 * (value?.reflections ?? 1);

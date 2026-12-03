@@ -19,6 +19,7 @@ export function createExplodedCallouts(stage: HTMLElement | null, parts: FilmPar
     const line = group?.querySelector("path");
     const dot = group?.querySelector("circle");
     const label = group?.querySelector("text");
+    line?.setAttribute("pathLength", "1");
     return group && line && dot && label ? [{ ...anchors[id], group, line, dot, label }] : [];
   });
   const point = new Vector3();
@@ -46,6 +47,7 @@ export function createExplodedCallouts(stage: HTMLElement | null, parts: FilmPar
       const elbow = Math.min(labelX - 5, x + 14);
 
       group.style.opacity = opacity.toFixed(2);
+      line.style.strokeDashoffset = (1 - opacity).toFixed(2);
       line.setAttribute("d", `M ${x} ${y} H ${elbow} L ${labelX - 5} ${labelY}`);
       dot.setAttribute("cx", String(x));
       dot.setAttribute("cy", String(y));

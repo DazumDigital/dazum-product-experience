@@ -58,12 +58,18 @@ export function createTransitModel(cinematic = false) {
   const lid = new THREE.Group();
   const surface = finishTexture();
   const brush = brushedSteelTexture();
-  const enamel = new THREE.MeshStandardMaterial({ ...referenceEnamel, bumpMap: surface, bumpScale: 0.004 });
+  const defaultFinish = cinematic ? { ...referenceEnamel, roughness: 0.49 } : referenceEnamel;
+  const enamel = new THREE.MeshStandardMaterial({
+    ...defaultFinish,
+    bumpMap: surface,
+    bumpScale: cinematic ? 0.006 : 0.004,
+  });
   const steel = new THREE.MeshStandardMaterial({ color: 0xc7cdcc, roughness: 0.24, metalness: 0.93, side: THREE.DoubleSide });
   const linerSteel = new THREE.MeshStandardMaterial({
-    color: 0xbfc8c8, roughness: 0.45, roughnessMap: brush, metalness: 0.96, side: THREE.DoubleSide, vertexColors: true,
+    color: cinematic ? 0xccd2d1 : 0xbfc8c8, roughness: cinematic ? 0.56 : 0.45,
+    roughnessMap: brush, metalness: 0.96, side: THREE.DoubleSide, vertexColors: true,
   });
-  const cap = new THREE.MeshStandardMaterial({ color: 0x626f52, roughness: 0.60, metalness: 0.04 });
+  const cap = new THREE.MeshStandardMaterial({ color: 0x626f52, roughness: cinematic ? 0.53 : 0.60, metalness: 0.04 });
   const capTint = new THREE.Color().setRGB(cap.color.r / enamel.color.r, cap.color.g / enamel.color.g, cap.color.b / enamel.color.b);
   const dark = new THREE.MeshStandardMaterial({ color: 0x202520, roughness: 0.54, metalness: 0.05 });
   const crossSection = new THREE.MeshStandardMaterial({ color: 0x8e9d88, metalness: 0.82, roughness: 0.35, side: THREE.DoubleSide });
@@ -84,7 +90,9 @@ export function createTransitModel(cinematic = false) {
     [bodyRadius, rim - 0.065], [0.482, rim - 0.059], [0.483, rim - 0.05],
     [0.483, rim - 0.014], [0.479, rim - 0.005], [0.471, rim], [0.412, rim],
   ];
-  const foot = [[0, base], [0.41, base], [0.432, base + 0.012], [0.443, base + 0.044]];
+  const foot = cinematic
+    ? [[0, base + 0.013], [0.341, base + 0.013], [0.361, base], [0.413, base], [0.432, base + 0.012], [0.443, base + 0.044]]
+    : [[0, base], [0.41, base], [0.432, base + 0.012], [0.443, base + 0.044]];
   const jacket = new THREE.Group();
   const removableFront = new THREE.Group();
   jacket.add(lathe(exterior, enamel, back), lathe(band, steel, back), lathe(foot, dark, back));
@@ -118,7 +126,7 @@ export function createTransitModel(cinematic = false) {
     const edgeGroup = new THREE.Group();
     edgeGroup.rotation.y = edge;
     for (const [radius, thickness, height] of [[0.463, 0.032, 2.92], [0.4, 0.021, 2.83]]) {
-      const inset = new THREE.Mesh(new THREE.BoxGeometry(0.008, height, thickness), crossSection);
+      const inset = new THREE.Mesh(new THREE.BoxGeometry(0.008, height, thickness), cinematic && radius === 0.4 ? steel : crossSection);
       inset.position.set(0, -0.045, radius);
       edgeGroup.add(inset);
     }
@@ -184,6 +192,12 @@ export function createTransitModel(cinematic = false) {
   latch.castShadow = true;
   latch.receiveShadow = true;
   const seal = lathe([[0.334, -0.007], [0.338, -0.039], [0.365, -0.042], [0.38, -0.025], [0.379, 0.002]], dark);
+  const undersideRelief = cinematic ? new THREE.Mesh(new RoundedBoxGeometry(0.32, 0.075, 0.31, 3, 0.032), cap) : undefined;
+  if (undersideRelief) {
+    undersideRelief.position.set(0, -0.03, 0.015);
+    undersideRelief.receiveShadow = true;
+    lid.add(undersideRelief);
+  }
   hinge.add(flip);
   lid.add(hinge, latch, seal);
   body.add(jacket, removableFront, liner, cut);
@@ -260,17 +274,18 @@ export function createTransitModel(cinematic = false) {
       hinge.rotation.x = -flipAngle;
       product.rotation.set(tilt * -0.035, tilt * -0.09, tilt * 0.034);
     },
-    positionFilm(lift: number, spread: number, interior: number, flipAngle: number, adjustment = 0) {
+    positionFilm(lift: number, spread: number, interior: number, flipAngle: number, underside: number, adjustment = 0) {
       setCut(interior, lift > 0.12 || flipAngle > 0.12);
       body.position.x = -spread * 0.16;
       body.rotation.y = -spread * 0.12;
-      lid.position.set(spread * 0.71 + adjustment * 0.5, rim + lift * 0.59 + spread * 0.25, spread * 0.13 - adjustment * 0.14);
-      lid.rotation.set(lift * 0.22 + spread * 0.28, spread * 0.24, -spread * 0.13);
+      lid.position.set(spread * 0.71 + adjustment * 0.5, rim + lift * 0.59 + spread * 0.25, spread * 0.13 + underside * 0.23 - adjustment * 0.14);
+      lid.rotation.set(lift * 0.22 + spread * 0.28 - underside * 0.98, spread * 0.24 + underside * 0.23, -spread * 0.13);
       hinge.rotation.x = -flipAngle;
       seal.visible = lift > 0.11;
+      if (undersideRelief) undersideRelief.visible = seal.visible;
       product.rotation.set(0, 0, 0);
     },
-    setEnamel(values: typeof referenceEnamel) {
+    setEnamel(values = defaultFinish) {
       for (const material of [enamel, frontMaterials[0]]) {
         material.color.set(values.color);
         material.roughness = values.roughness;

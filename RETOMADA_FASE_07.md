@@ -60,3 +60,26 @@ O corte de aço e vácuo é conceitual, fora de escala. A aba representa o gesto
 Abra a [Fase 07 local](http://localhost:3001/#experiencia-transit) e percorra em ambos os sentidos os capítulos Identificação, Estrutura interna e Funcionamento. A próxima verificação é confirmar enquadramento, legibilidade e gesto natural da aba em Safari e smartphones físicos. As fases 07A, 07B e 08 ficaram fora desta sessão.
 
 O uso iniciou em 99% na janela de cinco horas e 100% na semanal. Os limites preventivos foram 55% e 75%, com reservas mínimas de 50% e 70%.
+
+## Fase 07.1 | Refinamento visual
+
+Base de comparação `adef768b9453568a65e421d6a009730114ae239a`. A sessão começou em 64% na janela de cinco horas e 94% na semanal. As folhas de contato das nove fotos próprias e dos frames dos quatro vídeos orientaram a tampa e a base. A releitura do ZIP e do MCP Animorio orientou a distribuição da luz e a mudança de perspectiva. A vedação e o aro permanecem presos aos conjuntos correspondentes. O corte continua ilustrativo, sem medidas internas verificadas.
+
+- `cinematic-direction.ts` e `transit-model.ts` acrescentam uma rotação e um avanço da tampa na vista explodida, com relevo inferior observado nas fotos. A sequência alinha e recompõe a montagem pelo mesmo progresso da rolagem.
+- `transit-model.ts` e `transit-studio.ts` ajustam pintura, plástico, aço, relevo da base e iluminação da cena cinematográfica. O filete da parede interna fica prateado e a parede externa conserva acabamento distinto. As variantes da vitrine não usam esses ajustes.
+- `exploded-callouts.ts` e `app/cinematic.css` desenham e recolhem as linhas junto com a entrada e a saída dos rótulos.
+
+Webpack, TypeScript e lint passaram. A regressão no Chrome cobriu os sete estados, reversão com desvio máximo de 1,01 px nos rótulos, os três hotspots com arraste, zoom a 135%, restauração da vitrine e recuperação do contexto. Com WebGL bloqueado, a foto em ângulo e o SVG permaneceram disponíveis. Movimento reduzido e enquadramentos emulados de 390×844, 320×568 e 844×390 passaram.
+
+Mesmo roteiro de scroll de 6,40 s, Chrome headless, GPU física Intel Iris Xe, 1440×900 DPR 1.
+
+| Medida | `adef768` | Fase 07.1 |
+| --- | ---: | ---: |
+| FPS de `requestAnimationFrame` | 59,99 | 59,68 |
+| p95 de quadro | 16,9 ms | 16,8 ms |
+| Maior intervalo | 17,5 ms | 33,4 ms |
+| Intervalos acima de 34 ms | 0 | 0 |
+
+O comparativo dos sete capítulos fica em `screenshots/fase-07-1/comparativo-sete-capitulos.png`, com `adef768` à esquerda. O relatório automatizado está em `screenshots/fase-07-1/qa.json`. [Prévia 3001](http://localhost:3001/#experiencia-transit) · [Produção local 3002](http://localhost:3002/#experiencia-transit)
+
+Para retomar, validar em Safari e smartphones físicos a leitura da face inferior e do corte. A inspeção ampliada da base e uma fonte de maior definição para o logotipo permanecem pendentes, assim como a comprovação das dimensões e do curso real da articulação. A V1 publicada permanece em `a1a489e`.
