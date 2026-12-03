@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import { sampleDirection, type FilmDirection } from "../cinematic-direction";
-import type { InspectionView } from "./exploration-state";
+import { inspectionOrbit, type InspectionView } from "./exploration-state";
 import { createExplodedCallouts } from "./exploded-callouts";
 import { createStudioEnvironment } from "./studio-environment";
 import { createTransitModel } from "./transit-model";
@@ -68,6 +68,11 @@ export function createTransitStudio(canvas: HTMLCanvasElement, schedule: StudioS
     model.product.add(atmosphere.particles);
     scene.add(insideLight);
   }
+  if (events.inspection) {
+    const bounce = new THREE.DirectionalLight(0xe8edd9, 1.15);
+    bounce.position.set(-0.8, -4, 1.2);
+    scene.add(bounce);
+  }
   scene.add(model.product, key, fill, rim, hemisphere, floor, contact.shadow);
 
   const neutral = new THREE.Color(0xe3eccd);
@@ -102,12 +107,15 @@ export function createTransitStudio(canvas: HTMLCanvasElement, schedule: StudioS
   let lastDrawCost = 0;
   let inspectionInterval = 0;
   const radians = THREE.MathUtils.degToRad;
-  const markers = [
-    { id: "lid", position: new THREE.Vector3(0.27, 1.63, 0.35), xOffset: -11, yOffset: -16 },
-    { id: "rim", position: new THREE.Vector3(0.47, 1.41, 0.06), xOffset: 13, yOffset: 13 },
-    { id: "body", position: new THREE.Vector3(-0.44, -0.17, 0.2), xOffset: 0, yOffset: 0 },
-  ].map((marker) => ({ ...marker, element: canvas.parentElement?.querySelector<HTMLElement>(`[data-product-marker="${marker.id}"]`) }));
+  const markers = events.inspection ? [
+    { id: "lid", position: new THREE.Vector3(-0.26, 1.595, 0.31), normal: new THREE.Vector3(-0.25, 0.92, 0.3) },
+    { id: "rim", position: new THREE.Vector3(0.31, 1.394, 0.37), normal: new THREE.Vector3(0.64, 0, 0.77) },
+    { id: "body", position: new THREE.Vector3(-0.35, -0.13, 0.308), normal: new THREE.Vector3(-0.75, 0, 0.66) },
+    { id: "base", position: new THREE.Vector3(0.24, -1.59, 0.29), normal: new THREE.Vector3(0, -1, 0) },
+  ].map((marker) => ({ ...marker, element: canvas.parentElement?.querySelector<HTMLButtonElement>(`[data-product-marker="${marker.id}"]`) })) : [];
   const projected = new THREE.Vector3();
+  const normal = new THREE.Vector3();
+  const towardCamera = new THREE.Vector3();
 
   function fitBuffer() {
     const ratio = Math.min(devicePixelRatio || 1, 1.25, (software ? 470 : 960) / Math.max(width, height));
@@ -161,14 +169,27 @@ export function createTransitStudio(canvas: HTMLCanvasElement, schedule: StudioS
       model.product.rotateY(radians(settings.rotateY));
       model.product.rotateZ(radians(settings.rotateZ));
     }
-    const angle = (inspection ? 0.035 : frame.orbit) + radians(settings?.orbit ?? 0);
-    const distance = (inspection ? 8.1 : frame.distance) + (settings?.dolly ?? 0);
-    const rise = inspection?.rise ?? 0;
-    camera.position.set(
-      Math.sin(angle) * distance + (settings?.cameraX ?? 0),
-      (inspection ? 1.92 : frame.elevation) + rise + (settings?.cameraY ?? 0),
-      Math.cos(angle) * distance + (settings?.cameraZ ?? 0),
-    );
+    let targetHeight = frame.targetY;
+    if (inspection) {
+      const elevation = radians(inspection.elevation);
+      const radial = Math.cos(elevation) * inspectionOrbit.radius;
+      // Ease off the component's vertical offset as the view approaches the side.
+      const towardDetail = inspection.elevation * Math.sign(inspection.target);
+      targetHeight = inspection.target * THREE.MathUtils.smoothstep(towardDetail, 15, 48);
+      camera.position.set(Math.sin(0.035) * radial, targetHeight + Math.sin(elevation) * inspectionOrbit.radius, Math.cos(0.035) * radial);
+      const ground = THREE.MathUtils.smoothstep(inspection.elevation, -12, 9);
+      floor.visible = contact.shadow.visible = ground > 0;
+      floor.material.opacity = 0.16 * ground;
+      contact.shadow.material.opacity = 0.3 * ground;
+    } else {
+      const angle = frame.orbit + radians(settings?.orbit ?? 0);
+      const distance = frame.distance + (settings?.dolly ?? 0);
+      camera.position.set(
+        Math.sin(angle) * distance + (settings?.cameraX ?? 0),
+        frame.elevation + (settings?.cameraY ?? 0),
+        Math.cos(angle) * distance + (settings?.cameraZ ?? 0),
+      );
+    }
     const fov = 32 + dive * 1.8 + (settings?.fov ?? 0);
     const zoom = inspection?.zoom ?? settings?.zoom ?? 1;
     if (camera.fov !== fov || camera.zoom !== zoom) {
@@ -177,7 +198,6 @@ export function createTransitStudio(canvas: HTMLCanvasElement, schedule: StudioS
       camera.updateProjectionMatrix();
     }
     const targetX = inspection ? 0 : frame.targetX;
-    const targetHeight = (inspection?.target ?? frame.targetY) + rise * 0.16;
     camera.lookAt(targetX + (settings?.targetX ?? 0), targetHeight + (settings?.targetY ?? 0), settings?.targetZ ?? 0);
     if (settings) {
       camera.rotateX(radians(settings.pitch));
@@ -197,7 +217,7 @@ export function createTransitStudio(canvas: HTMLCanvasElement, schedule: StudioS
     atmosphere?.update((progress - 0.57) / 0.24, warm, cold, renderer.getPixelRatio());
     if (renderer.shadowMap.enabled) {
       if (inspection) {
-        if (started - lastShadowAt > 48 && (Math.abs(inspection.yaw - shadowYaw) > 3.5 || Math.abs(flip - shadowFlip) > 2)) {
+        if (floor.visible && started - lastShadowAt > 48 && (Math.abs(inspection.yaw - shadowYaw) > 3.5 || Math.abs(flip - shadowFlip) > 2)) {
           renderer.shadowMap.needsUpdate = true;
           lastShadowAt = started;
           shadowYaw = inspection.yaw;
@@ -215,11 +235,19 @@ export function createTransitStudio(canvas: HTMLCanvasElement, schedule: StudioS
     renderer.render(scene, camera);
     lastDrawCost = performance.now() - started;
     if (inspection) {
-      for (const { position, element, xOffset, yOffset } of markers) {
+      for (const marker of markers) {
+        const { element } = marker;
         if (!element) continue;
-        model.product.localToWorld(projected.copy(position)).project(camera);
-        const x = THREE.MathUtils.clamp(Math.round((projected.x * 0.5 + 0.5) * width) + xOffset, 24, width - 24);
-        const y = THREE.MathUtils.clamp(Math.round((0.5 - projected.y * 0.5) * height) + yOffset, 24, height - 24);
+        projected.copy(marker.position).applyMatrix4(model.product.matrixWorld);
+        towardCamera.subVectors(camera.position, projected).normalize();
+        normal.copy(marker.normal).transformDirection(model.product.matrixWorld);
+        const facing = towardCamera.dot(normal) > 0.17;
+        projected.project(camera);
+        const x = Math.round((projected.x * 0.5 + 0.5) * width);
+        const y = Math.round((0.5 - projected.y * 0.5) * height);
+        const hidden = !facing || projected.z < -1 || projected.z > 1 || x < 22 || y < 22 || x > width - 22 || y > height - 22;
+        if (element.hidden !== hidden) element.hidden = hidden;
+        if (hidden) continue;
         const transform = `translate3d(${x}px, ${y}px, 0px)`;
         if (element.style.transform !== transform) element.style.transform = transform;
       }
@@ -289,10 +317,12 @@ export function createTransitStudio(canvas: HTMLCanvasElement, schedule: StudioS
   observer.observe(canvas);
   canvas.addEventListener("webglcontextlost", loseContext);
   if (!events.inspection) canvas.addEventListener("webglcontextrestored", restoreContext);
-  void model.logoLoaded.then(() => {
+  function redrawAfterAsset() {
     dirty = true;
     queueDraw();
-  });
+  }
+  void model.logoLoaded.then(redrawAfterAsset);
+  void model.baseLoaded?.then(redrawAfterAsset);
   resize();
 
   return {
@@ -306,7 +336,6 @@ export function createTransitStudio(canvas: HTMLCanvasElement, schedule: StudioS
       if (!inspection) {
         key.position.set(3.1, 6.2, 3.7);
         key.shadow.radius = 2.4;
-        floor.material.opacity = 0.16;
       }
       inspection = view;
       frame = inspectionDirection;

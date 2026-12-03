@@ -1,4 +1,4 @@
-import { initialCamera, initialInspection, inspectionZoom, wrapAngle, type InspectionCamera, type InspectionView } from "./exploration-state";
+import { initialCamera, initialInspection, inspectionOrbit, inspectionZoom, type InspectionCamera, type InspectionView } from "./exploration-state";
 import { createTransitStudio } from "./transit-studio";
 import { nextStudioFrame, prepareStudio } from "./studio-timing";
 
@@ -10,14 +10,13 @@ const INERTIA_MS = 115;
 const RELEASE_AFTER_MS = 12_000;
 
 export function createInspection(canvas: HTMLCanvasElement, callbacks: {
-  onDraw: (view: InspectionView, requestedZoom: number) => void;
+  onPose: (view: InspectionView, requestedZoom: number) => void;
   onReady: () => void;
   onSuspend: () => void;
   onUnavailable: () => void;
 }) {
   const view = { ...initialInspection };
   let zoomTarget = view.zoom;
-  let yawInput: number | undefined;
   let travel: { from: InspectionCamera; to: InspectionCamera; start: number; duration: number } | undefined;
   let velocity = 0;
   let runningFrame: number | undefined;
@@ -79,6 +78,10 @@ export function createInspection(canvas: HTMLCanvasElement, callbacks: {
     runningFrame = requestAnimationFrame(drawFrame);
   }
 
+  function reportPose() {
+    callbacks.onPose(view, zoomTarget);
+  }
+
   function drawFrame(now: number) {
     runningFrame = undefined;
     if (!visible || unavailable || disposed || !studio) return;
@@ -86,14 +89,11 @@ export function createInspection(canvas: HTMLCanvasElement, callbacks: {
     const interval = previousTime === undefined ? 0 : now - previousTime;
     const elapsed = Math.min(100, interval || 1000 / 60);
     previousTime = now;
-    if (yawInput !== undefined) {
-      view.yaw = yawInput;
-      yawInput = undefined;
-    } else if (travel) {
+    if (travel) {
       const progress = Math.min(1, (now - travel.start) / travel.duration);
       const ease = 1 - (1 - progress) ** 3;
-      for (const key of ["yaw", "rise", "target"] as const) {
-        view[key] = travel.from[key] + (travel.to[key] - travel.from[key]) * ease;
+      for (const key of ["yaw", "elevation", "target"] as const) {
+        view[key] = progress === 1 ? travel.to[key] : travel.from[key] + (travel.to[key] - travel.from[key]) * ease;
       }
       if (progress >= 1) travel = undefined;
     } else if (automatic && !reduced) {
@@ -110,7 +110,7 @@ export function createInspection(canvas: HTMLCanvasElement, callbacks: {
       ? zoomTarget
       : view.zoom + zoomDelta * (1 - Math.exp(-elapsed / ZOOM_DAMPING_MS));
 
-    if (studio.renderInspection(view, true, interval)) callbacks.onDraw(view, zoomTarget);
+    if (studio.renderInspection(view, true, interval)) reportPose();
     if (automatic && !reduced || travel || velocity || view.zoom !== zoomTarget) requestFrame();
     else previousTime = undefined;
   }
@@ -118,16 +118,18 @@ export function createInspection(canvas: HTMLCanvasElement, callbacks: {
   function stopCamera() {
     travel = undefined;
     velocity = 0;
-    yawInput = undefined;
   }
 
   function aim(camera: InspectionCamera, duration: number) {
     stopCamera();
     zoomTarget = camera.zoom;
-    const turn = wrapAngle(camera.yaw - view.yaw + 180) - 180;
-    const to = { ...camera, yaw: view.yaw + turn };
+    const revolutions = Math.round((view.yaw - camera.yaw) / 360);
+    const to = { ...camera, yaw: camera.yaw + revolutions * 360 };
     if (visible && !reduced) travel = { from: { ...view }, to, start: performance.now(), duration };
-    else Object.assign(view, to);
+    else {
+      Object.assign(view, to);
+      reportPose();
+    }
     requestFrame();
   }
 
@@ -156,11 +158,13 @@ export function createInspection(canvas: HTMLCanvasElement, callbacks: {
       stopCamera();
       zoomTarget = view.zoom;
       requestFrame();
-      return view.yaw;
+      return { yaw: view.yaw, elevation: view.elevation, zoom: view.zoom };
     },
-    setYaw(yaw: number) {
+    setOrbit(yaw?: number, elevation?: number) {
       stopCamera();
-      yawInput = yaw;
+      if (yaw !== undefined) view.yaw = yaw;
+      if (elevation !== undefined) view.elevation = Math.max(inspectionOrbit.min, Math.min(inspectionOrbit.max, elevation));
+      if (!visible) reportPose();
       requestFrame();
     },
     releaseOrbit(speed: number) {
@@ -169,8 +173,10 @@ export function createInspection(canvas: HTMLCanvasElement, callbacks: {
       if (Math.abs(velocity) < 0.028) velocity = 0;
       requestFrame();
     },
-    setZoom(zoom: number) {
+    setZoom(zoom: number, direct = false) {
       zoomTarget = Math.max(inspectionZoom.min, Math.min(inspectionZoom.max, zoom));
+      if (direct || !visible) view.zoom = zoomTarget;
+      if (!visible) reportPose();
       requestFrame();
     },
     focus(camera: InspectionCamera) { aim(camera, 360); },
@@ -185,8 +191,10 @@ export function createInspection(canvas: HTMLCanvasElement, callbacks: {
         cancelResume?.();
         cancelResume = undefined;
         stopFrame();
+        if (travel) Object.assign(view, travel.to);
         stopCamera();
-        zoomTarget = view.zoom;
+        view.zoom = zoomTarget;
+        reportPose();
         studio?.renderInspection(view, false);
         if (studio) releaseTimer = window.setTimeout(() => {
           releaseTimer = undefined;

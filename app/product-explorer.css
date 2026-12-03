@@ -74,6 +74,7 @@
 [data-viewer-status="ready"] .explorer-poster[data-view="frente"],
 [data-viewer-status="ready"] .explorer-poster { opacity: 0; }
 [data-viewer-status="ready"] .explorer-stage { cursor: grab; touch-action: pan-y pinch-zoom; user-select: none; }
+[data-viewer-status="ready"] .explorer-stage[data-touch-orbit] { touch-action: none; }
 .explorer-stage[data-dragging] { cursor: grabbing; }
 .explorer-markers { visibility: hidden; pointer-events: none; }
 [data-viewer-status="ready"] .explorer-markers { visibility: visible; }
@@ -90,6 +91,7 @@
   pointer-events: auto;
   cursor: pointer;
 }
+.explorer-markers button[hidden] { display: none; }
 .explorer-markers span {
   display: grid;
   width: 1.62rem;
@@ -114,6 +116,7 @@
   line-height: 1.5;
   text-align: center;
 }
+.explorer-touch-hint, .explorer-instruction .explorer-touch-action { display: none; }
 
 .explorer-controls {
   grid-area: controls;
@@ -184,6 +187,12 @@
 @media (hover: hover) and (pointer: fine) {
   .explorer-actions button:not(:disabled):hover { border-color: #a3b495; background: #2e3c2a; }
   .explorer-markers button:hover span { scale: 1.1; }
+}
+
+@media (any-pointer: coarse) {
+  .explorer-mouse-hint { display: none; }
+  .explorer-touch-hint { display: inline; }
+  .explorer-instruction .explorer-touch-action { display: flex; justify-content: center; margin-top: 0.45rem; }
 }
 
 @media (max-width: 750px) {
