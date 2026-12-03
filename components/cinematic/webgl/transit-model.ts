@@ -92,11 +92,41 @@ export function createTransitModel(cinematic = false) {
   ];
   const foot = cinematic
     ? [[0, base + 0.013], [0.341, base + 0.013], [0.361, base], [0.413, base], [0.432, base + 0.012], [0.443, base + 0.044]]
-    : [[0, base], [0.41, base], [0.432, base + 0.012], [0.443, base + 0.044]];
+    : [[0.295, base + 0.036], [0.296, base + 0.018], [0.307, base + 0.003], [0.323, base],
+      [0.418, base], [0.434, base + 0.009], [0.443, base + 0.029], [0.446, base + 0.055]];
+  const baseRing = cinematic ? dark : new THREE.MeshStandardMaterial({ color: 0x212627, roughness: 0.72, metalness: 0.05 });
   const jacket = new THREE.Group();
   const removableFront = new THREE.Group();
-  jacket.add(lathe(exterior, enamel, back), lathe(band, steel, back), lathe(foot, dark, back));
-  removableFront.add(lathe(exterior, enamel.clone(), front), lathe(band, steel.clone(), front), lathe(foot, dark.clone(), front));
+  jacket.add(lathe(exterior, enamel, back), lathe(band, steel, back), lathe(foot, baseRing, back));
+  removableFront.add(lathe(exterior, enamel.clone(), front), lathe(band, steel.clone(), front), lathe(foot, baseRing.clone(), front));
+
+  let baseMaterial: THREE.MeshStandardMaterial | undefined;
+  let baseLoaded: Promise<void> | undefined;
+  let disposed = false;
+  if (!cinematic) {
+    // IMG_7774 shows an inset disc with a smaller raised medallion. Its print comes from IMG_7701.
+    const radius = 0.301;
+    const profile = [[0, 0.024], [0.138, 0.024], [0.147, 0.026], [0.153, 0.034], [radius, 0.034]];
+    const geometry = new THREE.LatheGeometry(profile.map(([r, y]) => new THREE.Vector2(r, base + y)), 64);
+    const vertices = geometry.getAttribute("position");
+    const uv = geometry.getAttribute("uv");
+    for (let index = 0; index < vertices.count; index++) {
+      uv.setXY(index, 0.5 + vertices.getX(index) / (2 * radius), 0.5 + vertices.getZ(index) / (2 * radius));
+    }
+    const material = new THREE.MeshStandardMaterial({ color: 0x4e5d42, roughness: 0.67, metalness: 0.09 });
+    baseMaterial = material;
+    jacket.add(new THREE.Mesh(geometry, material));
+    baseLoaded = new THREE.TextureLoader().loadAsync("/produto/base-07b.webp").then((texture) => {
+      if (disposed) {
+        texture.dispose();
+        return;
+      }
+      texture.colorSpace = THREE.SRGBColorSpace;
+      material.map = texture;
+      material.color.set(0xffffff);
+      material.needsUpdate = true;
+    }).catch(() => undefined);
+  }
 
   const linerProfile = [
     [0, -1.454], [0.23, -1.454], [0.305, -1.443], [0.35, -1.418], [0.373, -1.382], [0.385, -1.326],
@@ -286,6 +316,7 @@ export function createTransitModel(cinematic = false) {
     liner,
     filmParts: cinematic ? { body, lid } : undefined,
     logoLoaded,
+    baseLoaded,
     position(lift: number, interior: number, tilt: number, flipAngle = 0, spread = 0) {
       setCut(interior, lift > 0.45);
       lid.visible = interior < 0.96;
@@ -315,6 +346,7 @@ export function createTransitModel(cinematic = false) {
       cap.color.copy(enamel.color).multiply(capTint);
     },
     dispose() {
+      disposed = true;
       logoSource.onload = logoSource.onerror = null;
       logoSource.removeAttribute("src");
       const materials = new Set<THREE.Material>();
@@ -327,6 +359,7 @@ export function createTransitModel(cinematic = false) {
       surface.dispose();
       brush.dispose();
       logoMaterial.map?.dispose();
+      baseMaterial?.map?.dispose();
     },
   };
 }
