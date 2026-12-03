@@ -1,5 +1,7 @@
 # Publicação manual na Vercel com PowerShell
 
+> Roteiro preservado como referência da preparação. A V1 foi publicada em 02/12/2026 a partir de `a1a489e0a13a043051e68457f774199a9122d9b0`. Consulte o [registro da publicação](RETOMADA_FASE_06.md) para o deployment vigente, as validações pendentes e o comando preparado para a tag. A integração automática já está habilitada na branch de produção. Qualquer novo push ou deploy exige autorização.
+
 Roteiro da Fase 06 para execução manual no Windows PowerShell 5.1. Rode os nove blocos em ordem, na mesma sessão, e confirme o alvo antes de cada operação remota. A Dazum aprova o Preview antes de iniciar Production. Vinculação, Preview, candidata Production, promoção e rollback são operações manuais.
 
 Antes de sincronizar com o GitHub, confirme no painel da Vercel quais projetos estão conectados ao repositório e quais branches disparam deployments. Confira também as Actions, Apps e webhooks com acesso administrativo no GitHub. O `HEAD` remoto confirmado aponta para `feature/fase-03b-cinematic-experience`, e a consulta não retornou `main`. Em caso de projeto conectado, confira a branch de produção na Vercel. Enquanto a ausência de gatilhos para o push não puder ser comprovada, mantenha os commits locais. O fluxo manual usa o SHA local aprovado em um projeto confirmado e pode operar sem integração Git. [Integração Vercel e GitHub](https://vercel.com/docs/git/vercel-for-github)
@@ -305,4 +307,4 @@ vercel.cmd rollback status $dazumProjectName --scope $dazumScope
 
 ## Registro da versão `v1.0.0`
 
-Após a promoção e a validação definitiva, registre o SHA realmente servido, as URLs únicas de Preview e Production, a URL pública, a data, o ambiente testado e o responsável pela aprovação. Registre também o SHA e a URL única do último Production elegível para rollback, ou a ausência de versão anterior. A tag anotada `v1.0.0` só deve ser criada sobre o SHA servido e aprovado com `git tag -a v1.0.0 $releaseCommit -m 'Dazum Product Experience v1.0.0'`, após conferir que esse nome está livre localmente e no GitHub. Antes de compartilhar a tag, verifique se tags disparam automações e confirme a publicação da tag no repositório oficial.
+O [registro da V1](RETOMADA_FASE_06.md#registro-preparado-para-v100) contém o comando da tag anotada para o SHA efetivamente publicado. A criação fica condicionada à aprovação final online e à confirmação de que o nome está livre localmente e no GitHub. Antes de compartilhar a tag, verifique os gatilhos e obtenha autorização.
