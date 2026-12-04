@@ -148,6 +148,25 @@ export function createTransitStudio(canvas: HTMLCanvasElement, schedule: StudioS
     fitBuffer();
   }
 
+  function precompileFilm() {
+    cancelWarmup = undefined;
+    if (lost || disposed || !active || progress >= 0.584) return;
+    const previous = model.cutMaterials.map(material => material.transparent);
+    try {
+      void renderer.compileAsync(scene, camera).catch(() => undefined);
+      // The front shell changes shader variants as it fades to reveal the liner.
+      for (const material of model.cutMaterials) material.transparent = true;
+      void renderer.compileAsync(model.product, camera, scene).catch(() => undefined);
+    } catch {
+      // The renderer can still compile on demand if idle preparation fails.
+    } finally {
+      model.cutMaterials.forEach((material, index) => {
+        material.transparent = previous[index];
+        material.needsUpdate = true;
+      });
+    }
+  }
+
   function draw() {
     cancelDraw = undefined;
     if (lost || disposed || !active || !width || !height || !frame) return;
@@ -260,13 +279,8 @@ export function createTransitStudio(canvas: HTMLCanvasElement, schedule: StudioS
       ready = true;
       canvas.dataset.studioReady = "";
       events.onReady?.();
-      if (!inspection && parallelCompile && progress < 0.33) {
-        cancelWarmup = prepareStudio(() => {
-          cancelWarmup = undefined;
-          if (lost || disposed || !active || progress >= 0.34) return;
-          void renderer.compileAsync(model.liner, camera, scene).catch(() => undefined);
-          if (atmosphere) void renderer.compileAsync(atmosphere.particles, camera, scene).catch(() => undefined);
-        });
+      if (!inspection && parallelCompile && progress < 0.584) {
+        cancelWarmup = prepareStudio(precompileFilm);
       }
     }
   }

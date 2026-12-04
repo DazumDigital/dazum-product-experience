@@ -41,7 +41,7 @@ O logotipo fotográfico usa o detalhe frontal de 700 × 1180 px extraído na Fas
 
 O limite de DPR do filme passou de 1,25 para 1,65 em GPU, com lado máximo de 1240 px e a qualidade adaptativa existente. A atualização do buffer usa uma única operação de tamanho e DPR. A vitrine mantém o limite de 1,25 e o teto de software continua em 470 px.
 
-O primeiro percurso em DPR 2 registrou picos na referência e no novo build. Uma captura instrumentada localizou o maior intervalo na primeira passagem pelo capítulo interno, sem identificar uma chamada WebGL isolada acima de 6 ms entre as chamadas monitoradas. A origem específica permanece em aberto.
+O primeiro percurso em DPR 2 registrou picos na referência e no novo build. Uma captura instrumentada localizou o maior intervalo na primeira passagem pelo capítulo interno. O perfil do navegador no Bloco 2 permitiu identificar as esperas pela GPU.
 
 | Percurso após aquecimento em DPR 2 | Referência | Bloco 1 |
 | --- | ---: | ---: |
@@ -49,6 +49,41 @@ O primeiro percurso em DPR 2 registrou picos na referência e no novo build. Uma
 | Mobile emulado | 60,00 FPS / p95 16,9 ms | 60,00 FPS / p95 16,9 ms |
 
 Webpack, TypeScript e lint passaram. Também passaram os sete capítulos em ida e volta, as variações responsivas, o movimento reduzido, os fallbacks fotográfico e SVG e a recuperação de contexto. O bloqueio intencional do WebP confirmou o carregamento do recorte anterior. [Build do bloco em desktop](screenshots/fase-08a/after-nitidez/desktop-final.png) · [Medição instrumentada](screenshots/fase-08a/diagnostico-frio/qa-nitidez.json)
+
+Commit local do bloco de nitidez · `1e539be`.
+
+## Bloco 2 · Materiais, componentes e movimento
+
+- A pintura Verde Militar ganhou microvariação de rugosidade no canal verde da textura procedural existente. O canal de relevo e a cor de referência foram preservados. A base do filme recebeu chanfro e material fosco.
+- As faces do corte seguem o perfil da parede externa e do aço interno até a curva inferior. O vão entre as paredes continua visível. Os perfis do corte são ilustrativos.
+- A tampa ganhou profundidade na cavidade, com uma forma escura para o bocal visível nos quadros do `IMG_7775`. O estudo no Cinematic Studio comparou três alturas. A versão escolhida eleva a câmera durante a abertura da aba, preservando o pivô e a amplitude de 102°. [Estudo de enquadramento](screenshots/fase-08a/estudo-tampa/comparativo.png)
+- No retorno, a tampa e o corpo se alinham lateralmente mais cedo, antes de concluir o encaixe. Os mostradores acompanham a projeção das peças em incrementos de um quarto de pixel CSS. Os pontos ganharam contorno para manter o contraste junto ao aço.
+- O perfil da thread principal no primeiro corte mostrou esperas síncronas do Chrome pela GPU em consultas de programas gráficos. O filme prepara as variantes opaca e translúcida durante o tempo ocioso, quando o navegador oferece a extensão de compilação paralela. O estado dos materiais é restaurado ao fim da chamada de preparação. [Perfil anterior ao ajuste](screenshots/fase-08a/frio-timeline/qa-nitidez.json)
+
+Na repetição do mesmo ensaio sem capturas durante a medição, com DPR 2, o pior intervalo da primeira passagem caiu de 950,2 para 50,0 ms e a média passou de 47,81 para 59,21 FPS. O p95 ficou em 16,9 ms no build revisado. O Chrome na Intel Iris Xe confirmou suporte a `KHR_parallel_shader_compile`. [Perfil após o ajuste](screenshots/fase-08a/frio-timeline-final/qa-nitidez.json)
+
+## Validação final
+
+Webpack, TypeScript e lint passaram. O Chrome conferiu o Hero, seu atalho para a desmontagem, os sete capítulos em ida e volta, a responsividade, os fallbacks fotográfico e SVG, movimento reduzido e a recuperação do WebGL. Na vitrine, passou a cobertura de mouse, teclado, zoom, quatro hotspots, rotação automática, pinça e retomada do arraste com um dedo em mobile emulado. Nas capturas frontal, inferior e do hotspot Base, nenhum pixel mudou acima da tolerância de 8 níveis RGB em relação à Fase 08. As imagens do Hero foram conferidas após a decodificação da foto de acabamento, incluindo saltos diretos e rolagem progressiva.
+
+| Percurso de 6,4 s no Chrome e Intel Iris Xe | Fase 08 | Build final 08A |
+| --- | ---: | ---: |
+| Segundo scroll, DPR 1 | 59,84 FPS / p95 16,9 ms / máx. 33,0 ms | 59,99 FPS / p95 16,9 ms / máx. 17,0 ms |
+| DPR 2 após aquecimento, desktop | 59,99 FPS / p95 17,0 ms | 59,99 FPS / p95 16,9 ms |
+| DPR 2 após aquecimento, mobile emulado | 60,00 FPS / p95 16,9 ms | 59,99 FPS / p95 16,9 ms |
+
+Capturas do build final. [Comparação dos componentes](screenshots/fase-08a/componentes-antes-depois.png) · [Corte interno](screenshots/fase-08a/final-film/desktop-interior.png) · [Flip Top](screenshots/fase-08a/final-film/desktop-funcionamento.png) · [Identificação no mobile emulado](screenshots/fase-08a/final-film/mobile-identificacao.png)
+
+As duas prévias da 08A responderam com HTTP 200. O build Webpack validado está na porta 3002 e serviu o novo WebP com 23.424 bytes. [Desenvolvimento na porta 3001](http://localhost:3001/) · [Build de revisão na porta 3002](http://localhost:3002/)
+
+Arquivos do Bloco 2.
+
+- `app/cinematic.css` e `components/cinematic/webgl/exploded-callouts.ts` · pontos e linhas de indicação.
+- `components/cinematic/cinematic-direction.ts` · alinhamento na reconstrução e câmera da abertura.
+- `components/cinematic/webgl/transit-model.ts` · materiais e geometria do filme.
+- `components/cinematic/webgl/transit-studio.ts` · preparação dos shaders do corte.
+
+O último checkpoint antes de registrar a entrega indicou **60% na janela de cinco horas** e **62% no limite semanal**. A 08A aguarda aprovação visual para dar início à 08B.
 
 ## Ordem proposta para a 08A
 

@@ -40,11 +40,11 @@ export function createExplodedCallouts(stage: HTMLElement | null, parts: FilmPar
       if (!visible) continue;
 
       part.localToWorld(point.copy(local)).project(camera);
-      const x = Math.round((point.x * 0.5 + 0.5) * width);
-      const y = Math.round((0.5 - point.y * 0.5) * height);
+      const x = Math.round((point.x * 0.5 + 0.5) * width * 4) / 4;
+      const y = Math.round((0.5 - point.y * 0.5) * height * 4) / 4;
       const labelY = Math.max(16, Math.min(height - 18, y + offset));
       const labelX = Math.max(rail, Math.min(x + 11, width - 104));
-      const elbow = Math.min(labelX - 5, x + 14);
+      const elbow = x + Math.max(0, Math.min(14, (labelX - 5 - x) * 0.5));
 
       group.style.opacity = opacity.toFixed(2);
       line.style.strokeDashoffset = (1 - opacity).toFixed(2);

@@ -12,14 +12,16 @@ const opening = Math.PI * 0.43;
 const back = [opening, Math.PI * 2 - opening * 2] as const;
 const front = [-opening, opening * 2] as const;
 
-function finishTexture() {
+function finishTexture(cinematic: boolean) {
   const size = 64;
   const values = new Uint8Array(size * size * 4);
   let seed = 143;
   for (let index = 0; index < size * size; index++) {
     seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
     const value = 114 + (seed >>> 27);
-    values.set([value, value, value, 255], index * 4);
+    // Three samples red for bump and green for roughness.
+    const roughness = cinematic ? 204 + (seed >>> 18) % 46 : value;
+    values.set([value, roughness, value, 255], index * 4);
   }
   const texture = new THREE.DataTexture(values, size, size);
   texture.wrapS = texture.wrapT = THREE.RepeatWrapping;
@@ -52,16 +54,35 @@ function brushedSteelTexture() {
   return texture;
 }
 
+function makeCutFace(profile: number[][], depth: number, material: THREE.MeshStandardMaterial) {
+  const geometry = new THREE.PlaneGeometry(1, 1, 1, profile.length - 1);
+  const vertices = geometry.getAttribute("position");
+  const uv = geometry.getAttribute("uv");
+  for (const [row, [radius, height]] of profile.entries()) {
+    const index = row * 2;
+    const v = (height - base) / (rim - base);
+    vertices.setXYZ(index, 0, height, radius);
+    vertices.setXYZ(index + 1, 0, height, radius + depth);
+    uv.setY(index, v);
+    uv.setY(index + 1, v);
+  }
+  geometry.computeVertexNormals();
+  const face = new THREE.Mesh(geometry, material);
+  face.receiveShadow = true;
+  return face;
+}
+
 export function createTransitModel(cinematic = false) {
   const product = new THREE.Group();
   const body = cinematic ? new THREE.Group() : product;
   const lid = new THREE.Group();
-  const surface = finishTexture();
+  const surface = finishTexture(cinematic);
   const brush = brushedSteelTexture();
-  const defaultFinish = cinematic ? { ...referenceEnamel, roughness: 0.43 } : referenceEnamel;
+  const defaultFinish = cinematic ? { ...referenceEnamel, roughness: 0.49 } : referenceEnamel;
   const enamel = new THREE.MeshStandardMaterial({
     ...defaultFinish,
     bumpMap: surface,
+    roughnessMap: cinematic ? surface : null,
     bumpScale: cinematic ? 0.0048 : 0.004,
     envMapIntensity: cinematic ? 0.84 : 1,
   });
@@ -96,10 +117,11 @@ export function createTransitModel(cinematic = false) {
     [0.483, rim - 0.014], [0.479, rim - 0.005], [0.471, rim], [0.412, rim],
   ];
   const foot = cinematic
-    ? [[0, base + 0.013], [0.341, base + 0.013], [0.361, base], [0.413, base], [0.432, base + 0.012], [0.443, base + 0.044]]
+    ? [[0, base + 0.013], [0.341, base + 0.013], [0.361, base], [0.413, base],
+      [0.431, base + 0.01], [0.442, base + 0.03], [0.446, base + 0.055]]
     : [[0.295, base + 0.036], [0.296, base + 0.018], [0.307, base + 0.003], [0.323, base],
       [0.418, base], [0.434, base + 0.009], [0.443, base + 0.029], [0.446, base + 0.055]];
-  const baseRing = cinematic ? dark : new THREE.MeshStandardMaterial({ color: 0x212627, roughness: 0.72, metalness: 0.05 });
+  const baseRing = new THREE.MeshStandardMaterial({ color: 0x212627, roughness: 0.72, metalness: 0.05 });
   const jacket = new THREE.Group();
   const removableFront = new THREE.Group();
   jacket.add(lathe(exterior, enamel, back), lathe(band, steel, back), lathe(foot, baseRing, back));
@@ -158,25 +180,31 @@ export function createTransitModel(cinematic = false) {
   const innerJacket = cinematic ? new THREE.MeshStandardMaterial({
     color: 0x67746b, metalness: 0.7, roughness: 0.48, side: THREE.DoubleSide,
   }) : crossSection;
-  const outerLining = lathe([[0.45, -1.49], [0.451, rim - 0.025]], innerJacket, back);
-  const linerEdge = cinematic ? linerSteel.clone() : crossSection;
-  linerEdge.vertexColors = false;
+  // Keep the illustrative edges flush with both visible shells.
+  const outerWallDepth = 0.022;
+  const outerLining = lathe(cinematic ? exterior.map(([r, y]) => [r - outerWallDepth, y]) : [[0.45, -1.49], [0.451, rim - 0.025]], innerJacket, back);
+  const linerEdge = cinematic ? linerSteel.clone() : undefined;
+  if (linerEdge) linerEdge.vertexColors = false;
   const cut = new THREE.Group();
   cut.add(outerLining);
   for (const edge of [opening, -opening]) {
     const edgeGroup = new THREE.Group();
     edgeGroup.rotation.y = edge;
-    for (const [radius, thickness, height] of [[0.463, 0.032, 2.92], [0.4, 0.021, 2.83]]) {
-      const inset = new THREE.Mesh(new THREE.BoxGeometry(0.008, height, thickness), radius === 0.4 ? linerEdge : crossSection);
-      inset.position.set(0, -0.045, radius);
-      edgeGroup.add(inset);
+    if (linerEdge) {
+      edgeGroup.add(makeCutFace(exterior, -outerWallDepth, crossSection), makeCutFace(linerProfile.slice(2), 0.014, linerEdge));
+    } else {
+      for (const [radius, thickness, height] of [[0.463, 0.032, 2.92], [0.4, 0.021, 2.83]]) {
+        const inset = new THREE.Mesh(new THREE.BoxGeometry(0.008, height, thickness), crossSection);
+        inset.position.set(0, -0.045, radius);
+        edgeGroup.add(inset);
+      }
     }
     cut.add(edgeGroup);
   }
 
   const capRim = lathe([
     [0.462, 0], [0.477, 0.012], [0.477, 0.124], [0.462, 0.150], [0.423, 0.170],
-    [0.388, 0.174], [0.367, 0.154], [0.342, 0.091], [0, 0.088],
+    [0.388, 0.174], [0.367, 0.154], [0.342, cinematic ? 0.071 : 0.091], [0, cinematic ? 0.063 : 0.088],
   ], cap);
 
   // Visible recess and tab shapes follow the top view of the physical cap.
@@ -242,6 +270,22 @@ export function createTransitModel(cinematic = false) {
   }
   hinge.add(flip);
   if (cinematic) {
+    // Surface visible in the open lid reference. The internal channel is illustrative.
+    const port = new THREE.Shape();
+    port.moveTo(-0.072, -0.245);
+    port.quadraticCurveTo(-0.107, -0.245, -0.107, -0.214);
+    port.lineTo(-0.107, -0.183);
+    port.quadraticCurveTo(-0.107, -0.15, -0.072, -0.15);
+    port.lineTo(0.072, -0.15);
+    port.quadraticCurveTo(0.107, -0.15, 0.107, -0.183);
+    port.lineTo(0.107, -0.214);
+    port.quadraticCurveTo(0.107, -0.245, 0.072, -0.245);
+    port.closePath();
+    const openingSurface = new THREE.Mesh(new THREE.ShapeGeometry(port, 6), new THREE.MeshBasicMaterial({ color: 0x192018 }));
+    openingSurface.rotation.x = -Math.PI / 2;
+    openingSurface.position.y = 0.073;
+    lid.add(openingSurface);
+
     const hingeSupport = new THREE.Mesh(new RoundedBoxGeometry(0.27, 0.058, 0.078, 2, 0.018), cap);
     hingeSupport.position.set(0, 0.161, -0.351);
     hingeSupport.receiveShadow = true;
@@ -348,7 +392,7 @@ export function createTransitModel(cinematic = false) {
 
   return {
     product,
-    liner,
+    cutMaterials: frontLiner ? [...frontMaterials, frontLiner.material] : [],
     filmParts: cinematic ? { body, lid } : undefined,
     logoLoaded,
     baseLoaded,
