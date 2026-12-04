@@ -280,34 +280,50 @@ export function createTransitModel(cinematic = false) {
   logo.position.y = 0.786;
   removableFront.add(logo);
 
-  const logoSource = new Image();
-  logoSource.decoding = "async";
-  const logoLoaded = new Promise<boolean>((resolve) => {
-    logoSource.onerror = () => resolve(false);
-    logoSource.onload = () => {
-      const textureCanvas = document.createElement("canvas");
-      textureCanvas.width = 192;
-      textureCanvas.height = 112;
-      const context = textureCanvas.getContext("2d", { willReadFrequently: true });
-      if (!context) return resolve(false);
-      context.drawImage(logoSource, 507, 284, 192, 112, 0, 0, 192, 112);
-      const pixels = context.getImageData(0, 0, 192, 112);
-      for (let index = 0; index < pixels.data.length; index += 4) {
-        const green = pixels.data[index + 1];
-        pixels.data[index] = cinematic ? 18 : 29;
-        pixels.data[index + 1] = cinematic ? 22 : 34;
-        pixels.data[index + 2] = cinematic ? 16 : 25;
-        pixels.data[index + 3] = Math.max(0, Math.min(255, (56 - green) * 22));
-      }
-      context.putImageData(pixels, 0, 0);
-      const logoTexture = new THREE.CanvasTexture(textureCanvas);
-      logoTexture.colorSpace = THREE.SRGBColorSpace;
-      logoMaterial.map = logoTexture;
-      logoMaterial.needsUpdate = true;
-      resolve(true);
-    };
-  });
-  logoSource.src = transit.photos[0].src;
+  let logoSource: HTMLImageElement | undefined;
+  function applyLogo(texture: THREE.Texture) {
+    if (disposed) {
+      texture.dispose();
+      return false;
+    }
+    texture.colorSpace = THREE.SRGBColorSpace;
+    logoMaterial.map = texture;
+    logoMaterial.needsUpdate = true;
+    return true;
+  }
+
+  function loadLogoFromFrontPhoto() {
+    if (disposed) return Promise.resolve(false);
+    return new Promise<boolean>((resolve) => {
+      const source = new Image();
+      logoSource = source;
+      source.decoding = "async";
+      source.onerror = () => resolve(false);
+      source.onload = () => {
+        const textureCanvas = document.createElement("canvas");
+        textureCanvas.width = 192;
+        textureCanvas.height = 112;
+        const context = textureCanvas.getContext("2d", { willReadFrequently: true });
+        if (!context) return resolve(false);
+        context.drawImage(source, 507, 284, 192, 112, 0, 0, 192, 112);
+        const pixels = context.getImageData(0, 0, 192, 112);
+        for (let index = 0; index < pixels.data.length; index += 4) {
+          const green = pixels.data[index + 1];
+          pixels.data[index] = cinematic ? 18 : 29;
+          pixels.data[index + 1] = cinematic ? 22 : 34;
+          pixels.data[index + 2] = cinematic ? 16 : 25;
+          pixels.data[index + 3] = Math.max(0, Math.min(255, (56 - green) * 22));
+        }
+        context.putImageData(pixels, 0, 0);
+        resolve(applyLogo(new THREE.CanvasTexture(textureCanvas)));
+      };
+      source.src = transit.photos[0].src;
+    });
+  }
+
+  const logoLoaded = cinematic
+    ? new THREE.TextureLoader().loadAsync("/produto/logo-stanley-08a.webp").then(applyLogo, loadLogoFromFrontPhoto)
+    : loadLogoFromFrontPhoto();
 
   const frontMaterials = removableFront.children.slice(0, 3).map((object) => (object as THREE.Mesh<THREE.BufferGeometry, THREE.MeshStandardMaterial>).material);
 
@@ -366,8 +382,10 @@ export function createTransitModel(cinematic = false) {
     },
     dispose() {
       disposed = true;
-      logoSource.onload = logoSource.onerror = null;
-      logoSource.removeAttribute("src");
+      if (logoSource) {
+        logoSource.onload = logoSource.onerror = null;
+        logoSource.removeAttribute("src");
+      }
       const materials = new Set<THREE.Material>();
       product.traverse((object) => {
         if (!(object instanceof THREE.Mesh)) return;

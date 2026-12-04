@@ -121,12 +121,11 @@ export function createTransitStudio(canvas: HTMLCanvasElement, schedule: StudioS
   const towardCamera = new THREE.Vector3();
 
   function fitBuffer() {
-    const ratio = Math.min(devicePixelRatio || 1, 1.25, (software ? 470 : 960) / Math.max(width, height));
-    if (events.inspection) renderer.setDrawingBufferSize(width, height, ratio * quality);
-    else {
-      renderer.setPixelRatio(ratio * quality);
-      renderer.setSize(width, height, false);
-    }
+    const denseFilm = !events.inspection && !software;
+    const pixelRatio = denseFilm ? 1.65 : 1.25;
+    const longestSide = software ? 470 : denseFilm ? 1240 : 960;
+    const ratio = Math.min(devicePixelRatio || 1, pixelRatio, longestSide / Math.max(width, height));
+    renderer.setDrawingBufferSize(width, height, ratio * quality);
     camera.aspect = width / height;
     camera.updateProjectionMatrix();
   }
